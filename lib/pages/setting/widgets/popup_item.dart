@@ -190,7 +190,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       safeArea: widget.safeArea,
       enabled: widget.enabled,
       onTapUp: (details) => _showButtonMenu(details, value),
-      leading: widget.leading,
+      leading: rowStyle?.showLeading == false ? null : widget.leading,
       title: title,
       titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
       subtitle: subtitle,

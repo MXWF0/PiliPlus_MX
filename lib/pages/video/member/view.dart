@@ -88,6 +88,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
   @override
   Widget build(BuildContext context) {
     return Material(
+      type: MaterialType.transparency,
       child: Obx(
         () => _buildUserPage(_controller.userState.value),
       ),

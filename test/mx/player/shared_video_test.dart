@@ -63,6 +63,11 @@ void main() {
       (await SharedVideo.resolve('BV1Xq4y1S7fb')).path,
       '/video/BV1Xq4y1S7fb',
     );
+    final native = await SharedVideo.resolve(
+      '分享 bilibili://video/170001?page=1',
+    );
+    expect(native.path, '/video/av170001');
+    expect(native.queryParameters['p'], '2');
   });
 
   test(

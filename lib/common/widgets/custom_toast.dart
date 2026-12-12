@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
+import 'package:PiliPlus/mx/design/mx_notice_entrance.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,11 @@ class CustomToast extends StatelessWidget {
   static double toastOpacity = Pref.defaultToastOp;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MxNoticeEntrance(
+    child: Semantics(liveRegion: true, child: _buildToast(context)),
+  );
+
+  Widget _buildToast(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final bottomMargin = MediaQuery.viewPaddingOf(context).bottom + 30;
@@ -19,18 +24,19 @@ class CustomToast extends StatelessWidget {
 
     if (AdvancedMaterials.isEnabled(context)) {
       final isDark = colorScheme.brightness == Brightness.dark;
-      const glassShape = G2ShapeBorder(radius: 20);
-      final bg = Color.alphaBlend(
-        colorScheme.primary.withValues(alpha: isDark ? .20 : .12),
-        AdvancedMaterials.tint(colorScheme),
-      ).withValues(
-        alpha:
-            AdvancedMaterials.resolveOpacity(
-              0.02,
-              brightness: colorScheme.brightness,
-            ) *
-            toastOpacity.clamp(.2, 1.0),
-      );
+      const glassShape = StadiumBorder();
+      final bg =
+          Color.alphaBlend(
+            colorScheme.primary.withValues(alpha: isDark ? .20 : .12),
+            AdvancedMaterials.tint(colorScheme),
+          ).withValues(
+            alpha:
+                AdvancedMaterials.resolveOpacity(
+                  0.02,
+                  brightness: colorScheme.brightness,
+                ) *
+                toastOpacity.clamp(.2, 1.0),
+          );
       return Padding(
         padding: EdgeInsets.only(bottom: bottomMargin),
         child: PhysicalShape(
@@ -55,7 +61,7 @@ class CustomToast extends StatelessWidget {
                     child: Text(
                       msg,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: colorScheme.onSurface,
                       ),
                     ),
@@ -71,14 +77,14 @@ class CustomToast extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: bottomMargin),
       padding: contentPadding,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colorScheme.primaryContainer.withValues(alpha: toastOpacity),
-        borderRadius: const .all(.circular(20)),
+        shape: const StadiumBorder(),
       ),
       child: Text(
         msg,
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           color: colorScheme.onPrimaryContainer,
         ),
       ),
@@ -138,27 +144,29 @@ class NotifyWarning extends StatelessWidget {
     final colors = theme.colorScheme;
     final onSurfaceVariant = colors.onSurfaceVariant;
     final isDark = colors.brightness == Brightness.dark;
-    return SurfaceMaterial(
-      kind: SurfaceMaterialKind.menu,
-      material: Material(
-        color: theme.dialogTheme.backgroundColor ?? colors.surface,
-        shape: const G2ShapeBorder(radius: 16),
-        elevation: 6,
-        shadowColor: colors.shadow.withValues(alpha: isDark ? .45 : .18),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const .symmetric(horizontal: 20, vertical: 10),
-          child: Column(
-            spacing: 5,
-            mainAxisSize: .min,
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                size: 22,
-                color: onSurfaceVariant,
-              ),
-              Text(msg, style: TextStyle(color: onSurfaceVariant)),
-            ],
+    return MxNoticeEntrance(
+      child: SurfaceMaterial(
+        kind: SurfaceMaterialKind.menu,
+        material: Material(
+          color: theme.dialogTheme.backgroundColor ?? colors.surface,
+          shape: const G2ShapeBorder(radius: 16),
+          elevation: 6,
+          shadowColor: colors.shadow.withValues(alpha: isDark ? .45 : .18),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const .symmetric(horizontal: 20, vertical: 10),
+            child: Column(
+              spacing: 5,
+              mainAxisSize: .min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 22,
+                  color: onSurfaceVariant,
+                ),
+                Text(msg, style: TextStyle(color: onSurfaceVariant)),
+              ],
+            ),
           ),
         ),
       ),

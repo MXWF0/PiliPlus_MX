@@ -7,6 +7,8 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/model_rec_video_item.dart';
+import 'package:PiliPlus/mx/config/config_bus.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules.dart';
 import 'package:PiliPlus/mx/feeds/recommendation_snapshot.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart'
     show RefreshImplMixin;
@@ -31,8 +33,34 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   late bool savedRcmdTip = Pref.savedRcmdTip;
   bool _usingSnapshot = false;
   Future<void>? _snapshotRequest;
+  Future<void>? _scrollLoad;
+  Future<void>? _feedQuery;
+  Future<void>? _pullRefresh;
+  int _requestIndex = 0;
+  int _feedRevision = 0;
   final _freshRecommendations = Rxn<List<dynamic>>();
   bool get hasFreshRecommendations => _freshRecommendations.value != null;
+  final filterWarning = false.obs;
+  final _filterRevision = MxConfigBus.instance.revision(.recommendationRules);
+  RecommendationRules _rules = Pref.recommendationRules;
+  static const _warningRatio = .8;
+
+  PersonalRecommendationFilter _personalFilter() =>
+      PersonalRecommendationFilter(
+        _rules,
+        app: rcmdSource == .app,
+        now: DateTime.now(),
+      );
+
+  void _rulesChanged() {
+    final previous = _rules;
+    _rules = Pref.recommendationRules;
+    if (previous.signature != _rules.signature) {
+      unawaited(onReload());
+    } else if (!_rules.warnWhenStrict) {
+      filterWarning.value = false;
+    }
+  }
 
   String get _snapshotScope =>
       '${Accounts.main.mid}:${Accounts.get(.recommend).mid}:${rcmdSource.name}';
@@ -43,6 +71,7 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   @override
   void onInit() {
     super.onInit();
+    _filterRevision.addListener(_rulesChanged);
     page = 0;
     if (Platform.isAndroid && _restoreSnapshot()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -51,6 +80,12 @@ class RcmdController extends CommonListController with RefreshImplMixin {
     } else {
       queryData();
     }
+  }
+
+  @override
+  void onClose() {
+    _filterRevision.removeListener(_rulesChanged);
+    super.onClose();
   }
 
   bool _restoreSnapshot() {
@@ -64,7 +99,12 @@ class RcmdController extends CommonListController with RefreshImplMixin {
       final decode = rcmdSource == .app
           ? VideoHttp.decodeAppRecommendation
           : VideoHttp.decodeWebRecommendation;
-      final videos = items.map(decode).nonNulls.toList();
+      final filter = _personalFilter();
+      final videos = items
+          .map(decode)
+          .nonNulls
+          .where((video) => !filter.blocks(video))
+          .toList();
       if (videos.isEmpty) return false;
       applySnapshot(videos);
       return true;
@@ -85,6 +125,17 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   @override
   Future<void> queryData([bool isRefresh = true]) {
+    if (isClosed || isLoading || (!isRefresh && _pullRefresh != null)) {
+      return _feedQuery ?? Future<void>.value();
+    }
+    final request = _queryFeed(isRefresh);
+    _feedQuery = request;
+    return request.whenComplete(() {
+      if (identical(_feedQuery, request)) _feedQuery = null;
+    });
+  }
+
+  Future<void> _queryFeed(bool isRefresh) {
     if (!isRefresh || !_usingSnapshot || isClosed) {
       return super.queryData(isRefresh);
     }
@@ -114,10 +165,15 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   }
 
   @override
-  Future<LoadingState> customGetData() {
+  Future<LoadingState> customGetData() async {
     final scope = _snapshotScope;
+    final revision = _feedRevision;
+    final source = rcmdSource;
+    final filter = _personalFilter();
     void saveSnapshot(List<Map<String, dynamic>> items) {
-      if (isClosed || scope != _snapshotScope) return;
+      if (isClosed || scope != _snapshotScope || revision != _feedRevision) {
+        return;
+      }
       final encoded = RecommendationSnapshot.encode(
         scope,
         items,
@@ -136,30 +192,103 @@ class RcmdController extends CommonListController with RefreshImplMixin {
       );
     }
 
-    final snapshot = Platform.isAndroid && page == 0 ? saveSnapshot : null;
-    return switch (rcmdSource) {
-      RcmdSource.app => VideoHttp.rcmdVideoListApp(
-        freshIdx: page,
-        onSnapshot: snapshot,
-      ),
-      // 桌面端：与官方 Windows 客户端一致，每次请求 30 条
-      RcmdSource.desktop => VideoHttp.rcmdVideoList(
-        freshIdx: page,
-        ps: 30,
-        desktop: true,
-        onSnapshot: snapshot,
-      ),
-      RcmdSource.web => VideoHttp.rcmdVideoList(
-        freshIdx: page,
-        ps: 20,
-        onSnapshot: snapshot,
-      ),
-    };
+    var total = 0;
+    var excluded = 0;
+    void onFiltered(int count, int removed) {
+      total += count;
+      excluded += removed;
+      if (isClosed || scope != _snapshotScope || revision != _feedRevision) {
+        return;
+      }
+      filterWarning.value =
+          _rules.warnWhenStrict &&
+          total >= 5 &&
+          excluded >= total * _warningRatio;
+    }
+
+    Future<LoadingState<List<dynamic>>> fetch(
+      bool pullToRefresh,
+      void Function(List<Map<String, dynamic>>)? snapshot,
+    ) {
+      final requestIndex = _requestIndex++;
+      return switch (source) {
+        RcmdSource.app => VideoHttp.rcmdVideoListApp(
+          freshIdx: requestIndex,
+          pullToRefresh: pullToRefresh,
+          onSnapshot: snapshot,
+          personalFilter: filter,
+          onFiltered: onFiltered,
+        ),
+        // 桌面端：与官方 Windows 客户端一致，每次请求 30 条
+        RcmdSource.desktop => VideoHttp.rcmdVideoList(
+          freshIdx: requestIndex,
+          pullToRefresh: pullToRefresh,
+          ps: 30,
+          desktop: true,
+          onSnapshot: snapshot,
+          personalFilter: filter,
+          onFiltered: onFiltered,
+        ),
+        RcmdSource.web => VideoHttp.rcmdVideoList(
+          freshIdx: requestIndex,
+          pullToRefresh: pullToRefresh,
+          ps: 20,
+          onSnapshot: snapshot,
+          personalFilter: filter,
+          onFiltered: onFiltered,
+        ),
+      };
+    }
+
+    final save = Platform.isAndroid && page == 0;
+    final pullToRefresh =
+        page == 0 && _requestIndex > 0 && _pullRefresh != null;
+    if (!pullToRefresh) {
+      final snapshot = save ? saveSnapshot : null;
+      final result = await fetch(false, snapshot);
+      if (page == 0 &&
+          result.dataOrNull?.isEmpty == true &&
+          excluded > 0 &&
+          !isClosed &&
+          scope == _snapshotScope &&
+          revision == _feedRevision) {
+        return fetch(false, snapshot);
+      }
+      return result;
+    }
+
+    final shown = loadingState.value.dataOrNull;
+    final seen = shown?.map(_recommendationId).toSet() ?? <Object?>{};
+    for (var attempt = 0; attempt < 3; attempt++) {
+      List<Map<String, dynamic>>? raw;
+      final result = await fetch(
+        attempt == 0,
+        save ? (items) => raw = items : null,
+      );
+      if (isClosed || scope != _snapshotScope || revision != _feedRevision) {
+        return result;
+      }
+      if (result case Success(:final response)) {
+        final newCards = [
+          for (var index = 0; index < response.length; index++)
+            if (seen.add(_recommendationId(response[index]))) index,
+        ];
+        if (newCards.isEmpty) continue;
+        if (raw case final items?) {
+          saveSnapshot([for (final index in newCards) items[index]]);
+        }
+        return Success([for (final index in newCards) response[index]]);
+      }
+      return result;
+    }
+    return excluded > 0
+        ? const Error('暂时没有符合筛选条件的新推荐')
+        : const Error('暂时没有新的推荐，请稍后再试');
   }
 
   @override
   bool customHandleResponse(bool isRefresh, Success response) {
-    if (!isRefresh && page == 0 && loadingState.value.dataOrNull != null) {
+    if (!isRefresh && loadingState.value.dataOrNull != null) {
       _appendRecommendations(response.response as List<dynamic>);
       return true;
     }
@@ -183,7 +312,9 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   void showFreshRecommendations() {
     final fresh = _freshRecommendations.value;
     if (fresh == null) return;
+    _feedRevision++;
     scrollController.jumpToTop();
+    lastRefreshAt = null;
     _usingSnapshot = false;
     _freshRecommendations.value = null;
     loadingState.value = Success(fresh);
@@ -212,31 +343,70 @@ class RcmdController extends CommonListController with RefreshImplMixin {
     await super.onLoadMore();
   }
 
+  Future<void> loadMoreFromScroll() {
+    if (_pullRefresh != null) return Future<void>.value();
+    return _scrollLoad ??= _loadMoreFromScroll().whenComplete(() {
+      _scrollLoad = null;
+    });
+  }
+
+  Future<void> _loadMoreFromScroll() async {
+    final initialCount = loadingState.value.dataOrNull?.length ?? 0;
+    if (initialCount == 0) return;
+    final scope = dataScope;
+    final source = rcmdSource;
+    final revision = _feedRevision;
+    // A filtered page can contain very few cards. Fetch a bounded batch so
+    // swiping further remains productive without looping on an empty feed.
+    for (var request = 0; request < 3; request++) {
+      final previousPage = page;
+      await onLoadMore();
+      if (isClosed ||
+          !identical(scope, dataScope) ||
+          source != rcmdSource ||
+          revision != _feedRevision ||
+          page <= previousPage ||
+          (loadingState.value.dataOrNull?.length ?? 0) - initialCount >= 12) {
+        break;
+      }
+    }
+  }
+
   void _appendRecommendations(List<dynamic> fresh) {
     final displayed = loadingState.value.dataOrNull!;
     final seen = displayed.map(_recommendationId).toSet();
-    loadingState.value = Success([
-      ...displayed,
-      ...fresh.where((item) => seen.add(_recommendationId(item))),
-    ]);
+    final added = fresh
+        .where((item) => seen.add(_recommendationId(item)))
+        .toList();
+    if (added.isNotEmpty) {
+      loadingState.value = Success([...displayed, ...added]);
+    }
   }
 
   static Object? _recommendationId(dynamic item) =>
       item is BaseRcmdVideoItemModel
-      ? (item.goto, item.aid ?? item.param)
+      ? (item.goto, item.aid ?? item.param ?? item.bvid ?? item.uri ?? item)
       : item;
 
   @override
   Future<void> onReload() {
+    _feedRevision++;
+    filterWarning.value = false;
+    lastRefreshAt = null;
     _usingSnapshot = false;
     _snapshotRequest = null;
+    _requestIndex = 0;
+    _feedQuery = null;
+    _pullRefresh = null;
     _freshRecommendations.value = null;
     return super.onReload();
   }
 
   @override
   void handleListResponse(List dataList) {
-    if (enableSaveLastData && page == 0) {
+    if (page != 0) return;
+    lastRefreshAt = null;
+    if (enableSaveLastData) {
       if (loadingState.value case Success(:final response)) {
         if (response != null && response.isNotEmpty) {
           if (savedRcmdTip) {
@@ -254,14 +424,29 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   @override
   Future<void> onRefresh() {
-    if (isClosed || isLoading) return Future.value();
+    if (isClosed) return Future<void>.value();
+    if (_pullRefresh case final pending?) return pending;
+    final revision = ++_feedRevision;
+    late final Future<void> refresh;
+    refresh = _refreshRecommendations(revision).whenComplete(() {
+      if (identical(_pullRefresh, refresh)) _pullRefresh = null;
+    });
+    return _pullRefresh = refresh;
+  }
+
+  Future<void> _refreshRecommendations(int revision) async {
+    final scope = dataScope;
+    await Future<void>.value(_scrollLoad ?? _feedQuery);
+    if (isClosed || revision != _feedRevision || !identical(scope, dataScope)) {
+      return;
+    }
     if (hasFreshRecommendations) {
       showFreshRecommendations();
-      return Future.value();
+      return;
     }
     page = 0;
     isEnd = false;
-    return queryData();
+    await queryData();
   }
 
   void toTopAndRefresh() {

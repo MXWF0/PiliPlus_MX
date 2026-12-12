@@ -2,9 +2,9 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models/common/later_view_type.dart';
-import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models_new/later/data.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
+import 'package:PiliPlus/mx/player/watch_later_playback.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart'
     show CommonListController;
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
@@ -156,13 +156,14 @@ class LaterController extends MultiSelectController<LaterData, LaterItemModel>
             cover: item.pic,
             title: item.title,
             dimension: item.dimension,
-            extraArguments: {
-              'sourceType': SourceType.watchLater,
-              'count': baseCtr.counts[LaterViewType.all.index],
-              'favTitle': '稍后再看',
-              'mediaId': mid,
-              'desc': asc.value,
-            },
+            extraArguments: watchLaterPlaybackArguments(
+              playAll: true,
+              mid: mid,
+              count: baseCtr.counts[LaterViewType.all.index],
+              aid: item.aid,
+              asc: asc.value,
+              fromCurrent: false,
+            ),
           );
           break;
         }

@@ -14,7 +14,6 @@ import 'package:PiliPlus/common/widgets/gesture/mouse_interactive_viewer.dart';
 import 'package:PiliPlus/common/widgets/gesture/player_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
-import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/audio_video_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -31,8 +30,10 @@ import 'package:PiliPlus/mx/download/offline_episode_panel.dart';
 import 'package:PiliPlus/mx/player/dual_subtitle.dart';
 import 'package:PiliPlus/mx/player/danmaku_variant_rules.dart';
 import 'package:PiliPlus/mx/player/android_pip.dart';
+import 'package:PiliPlus/mx/player/fullscreen_control_preview.dart';
 import 'package:PiliPlus/mx/player/fullscreen_panel.dart';
 import 'package:PiliPlus/mx/player/fullscreen_panel_config.dart';
+import 'package:PiliPlus/mx/player/fullscreen_top_bar.dart';
 import 'package:PiliPlus/mx/player/playback_frame_hold.dart';
 import 'package:PiliPlus/mx/player/subtitle_panel.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
@@ -392,18 +393,29 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     super.dispose();
   }
 
+  Widget _screenshotButton() => ComBtn(
+    tooltip: '截取视频帧',
+    icon: const Icon(Icons.photo_camera, size: 20, color: Colors.white),
+    onLongPress: (Platform.isAndroid || kDebugMode) && !plPlayerController.isLive
+        ? _screenshotWebp
+        : null,
+    onTap: plPlayerController.takeScreenshot,
+  );
+
   // 动态构建底部控制条
-  Widget buildBottomControl(
+  Widget buildVideoControls(
     VideoDetailController videoDetailController,
-    bool isLandscape,
-  ) {
+    bool isLandscape, {
+    bool upper = false,
+  }) {
+    final isFullScreen = this.isFullScreen;
+    final positions = isFullScreen ? FullscreenControlPositions.current : null;
     final videoDetail = introController.videoDetail.value;
     final isSeason = videoDetail.ugcSeason != null;
     final isPart = videoDetail.hasParts;
     final isPgc = !videoDetailController.isUgc;
     final isPlayAll = videoDetailController.isPlayAll;
     final anySeason = isSeason || isPart || isPgc || isPlayAll;
-    final isFullScreen = this.isFullScreen;
     final double widgetWidth = isLandscape && isFullScreen ? 42 : 35;
 
     Widget progressWidget(
@@ -805,13 +817,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           inAppFullScreen: true,
         ),
       ),
+      BottomControlType.screenshot => _screenshotButton(),
       BottomControlType.sendDanmaku => Obx(
         () => FullscreenSendDanmaku(
-          available:
-              plPlayerController.enableShowDanmaku.value &&
-              !plPlayerController.dmState.contains(
-                videoDetailController.cid.value,
-              ),
+          available: !plPlayerController.dmState.contains(
+            videoDetailController.cid.value,
+          ),
           onTap: videoDetailController.showShootDanmakuSheet,
         ),
       ),
@@ -845,22 +856,51 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (isNotFileSource && flag) .qa,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
-    final config = isFullScreen ? FullscreenPanelConfig.bottom : null;
-    return PlayerBar(
-      left: Row(
-        mainAxisSize: .min,
-        children: (config?.visible(userSpecifyItemLeft) ?? userSpecifyItemLeft)
-            .map(progressWidget)
-            .toList(),
-      ),
-      right: Row(
-        mainAxisSize: .min,
-        children:
-            (config?.visible(userSpecifyItemRight) ?? userSpecifyItemRight)
-                .map(progressWidget)
-                .toList(),
-      ),
+    if (positions == null) {
+      return fullscreenControlRow(
+        userSpecifyItemLeft,
+        userSpecifyItemRight,
+        progressWidget,
+      );
+    }
+    final eligible = {
+      ...userSpecifyItemLeft,
+      ...userSpecifyItemRight,
+      BottomControlType.screenshot,
+    }
+      ..removeWhere(
+        (control) => switch (control) {
+          .dmChart =>
+            videoDetailController.dmTrend.value?.dataOrNull?.isNotEmpty != true,
+          .viewPoints => videoDetailController.viewPointList.isEmpty,
+          .aiTranslate =>
+            videoDetailController.languages.value?.isNotEmpty != true,
+          .subtitle => videoDetailController.subtitles.isEmpty,
+          .qa =>
+            videoDetailController.currentVideoQa.value == null ||
+                videoDetailController.data.dash?.video == null ||
+                videoDetailController.data.supportFormats == null,
+          .sendDanmaku => plPlayerController.dmState.contains(
+            videoDetailController.cid.value,
+          ),
+          _ => false,
+        },
+      );
+    final config = FullscreenPanelConfig.bottom;
+    final right = config.visibleAt(
+      positions,
+      upper ? .topRight : .bottomRight,
+      available: eligible,
     );
+    if (upper) {
+      return FullscreenTopControls(
+        right: right.map(progressWidget).toList(),
+        child: widget.headerControl,
+      );
+    }
+    final left = config.visibleAt(positions, .bottomLeft, available: eligible);
+    if (left.isEmpty && right.isEmpty) return const SizedBox.shrink();
+    return fullscreenControlRow(left, right, progressWidget);
   }
 
   PlPlayerController get plPlayerController => widget.plPlayerController;
@@ -1590,13 +1630,23 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     isTop: true,
                     controller: _animationController,
                     isFullScreen: isFullScreen,
-                    removeSafeArea: plPlayerController.removeSafeArea,
+                    removeSafeArea:
+                        plPlayerController.removeSafeArea &&
+                        (!isFullScreen || widget.bottomControl != null),
                     child: plPlayerController.isDesktopPip
                         ? GestureDetector(
                             behavior: HitTestBehavior.translucent,
                             onPanStart: (_) => WindowController.instance.window
                                 ?.startDragging(),
                             child: widget.headerControl,
+                          )
+                        : isFullScreen && widget.bottomControl == null
+                        ? Obx(
+                            () => buildVideoControls(
+                              videoDetailController,
+                              maxWidth > maxHeight,
+                              upper: true,
+                            ),
                           )
                         : widget.headerControl,
                   ),
@@ -1614,7 +1664,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           animCtr: _animationController,
                           controller: plPlayerController,
                           videoDetailController: videoDetailController,
-                          buildBottomControl: () => buildBottomControl(
+                          buildBottomControl: () => buildVideoControls(
                             videoDetailController,
                             maxWidth > maxHeight,
                           ),
@@ -1832,7 +1882,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             ),
 
           // 截图
-          if (plPlayerController.showFsScreenshotBtn)
+          if (Pref.showFsScreenshotBtn &&
+              (widget.bottomControl != null ||
+                  plPlayerController.isDesktopPip ||
+                  FullscreenControlPositions.current.positionOf(.screenshot) ==
+                      .sideRight))
             ViewSafeArea(
               left: false,
               right: !plPlayerController.removeSafeArea,
@@ -1848,19 +1902,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           color: Color(0x45000000),
                           borderRadius: BorderRadius.all(Radius.circular(8)),
                         ),
-                        child: ComBtn(
-                          tooltip: '截图',
-                          icon: const Icon(
-                            Icons.photo_camera,
-                            size: 20,
-                            color: Colors.white,
-                          ),
-                          onLongPress:
-                              (Platform.isAndroid || kDebugMode) && !isLive
-                              ? _screenshotWebp
-                              : null,
-                          onTap: plPlayerController.takeScreenshot,
-                        ),
+                        child: _screenshotButton(),
                       ),
                     ),
                   ),

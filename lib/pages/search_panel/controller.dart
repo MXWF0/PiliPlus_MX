@@ -1,17 +1,20 @@
-import 'package:PiliPlus/utils/accounts.dart';
-
 import 'dart:async' show StreamSubscription, Timer;
 
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/search.dart';
+import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/search/article_search_type.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/models/common/search/user_search_type.dart';
 import 'package:PiliPlus/models/common/search/video_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
+import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/search_result/controller.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
@@ -23,7 +26,11 @@ class SearchPanelController<R extends SearchNumData<T>, T>
     required this.tag,
   });
   @override
-  Object get dataScope => Accounts.main;
+  Object get dataScope =>
+      Pref.anonymousSearch ? AnonymousAccount() : Accounts.get(.recommend);
+
+  final _searchRevision = MxConfigBus.instance.revision(.search);
+  late bool _anonymousSearch;
 
   final String tag;
   final String keyword;
@@ -71,6 +78,8 @@ class SearchPanelController<R extends SearchNumData<T>, T>
   @override
   void onInit() {
     super.onInit();
+    _anonymousSearch = Pref.anonymousSearch;
+    _searchRevision.addListener(_onSearchModeChanged);
     try {
       searchResultController = Get.find<SearchResultController>(tag: tag);
       _listener = searchResultController!.toTopIndex.listen((index) {
@@ -80,6 +89,14 @@ class SearchPanelController<R extends SearchNumData<T>, T>
       });
     } catch (_) {}
     queryData();
+  }
+
+  void _onSearchModeChanged() {
+    final enabled = Pref.anonymousSearch;
+    if (_anonymousSearch == enabled) return;
+    _anonymousSearch = enabled;
+    gaiaVtoken = null;
+    if (Accounts.get(AccountType.recommend).isLogin) queryData();
   }
 
   @override
@@ -144,6 +161,7 @@ class SearchPanelController<R extends SearchNumData<T>, T>
 
   @override
   void onClose() {
+    _searchRevision.removeListener(_onSearchModeChanged);
     _stopTimer();
     super.onClose();
   }

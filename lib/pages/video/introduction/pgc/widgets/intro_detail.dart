@@ -51,7 +51,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
   @override
   Widget buildPage() {
     return Material(
-      color: theme.colorScheme.surface,
+      type: MaterialType.transparency,
       child: Column(
         children: [
           Row(

@@ -113,13 +113,33 @@ abstract final class VideoUtils {
   static List<String> playbackUrls(
     Iterable<String> urls, {
     bool isAudio = false,
-  }) => {
-    getCdnUrl(urls, isAudio: isAudio),
-    ...urls,
-    if (!(isAudio && disableAudioCDN))
-      for (final cdn in [CDNService.ali, CDNService.hw])
-        getCdnUrl(urls, defaultCDNService: cdn, isAudio: isAudio),
-  }.where((url) => url.isNotEmpty).toList();
+  }) {
+    final preferred = getCdnUrl(urls, isAudio: isAudio);
+    final seenUrls = {preferred};
+    final seenEndpoints = {Uri.tryParse(preferred)?.authority};
+    final mirrors = <String>[];
+    final relays = <String>[];
+    final sameEndpoint = <String>[];
+    // Keep the API's original signed addresses for automatic recovery.
+    for (final url in urls) {
+      if (url.isEmpty || !seenUrls.add(url)) continue;
+      final uri = Uri.tryParse(url);
+      if (!seenEndpoints.add(uri?.authority)) {
+        sameEndpoint.add(url);
+      } else if (_mCdnTfRegex.hasMatch(url) ||
+          uri?.queryParameters['os'] == 'mcdn') {
+        relays.add(url);
+      } else {
+        mirrors.add(url);
+      }
+    }
+    return [
+      if (preferred.isNotEmpty) preferred,
+      ...mirrors,
+      ...relays,
+      ...sameEndpoint,
+    ];
+  }
 
   static List<PlaybackLine> backupPlaybackLines(
     List<String> videos,

@@ -15,6 +15,7 @@ class MxSettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WeekoRowStyle(
+    showLeading: false,
     titleBadge: settingNeedsRestart(type, model)
         ? const WeekoInlineBadge('需重启')
         : null,

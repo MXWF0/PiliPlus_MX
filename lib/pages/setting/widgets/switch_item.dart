@@ -64,14 +64,52 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   @override
   Widget build(BuildContext context) {
     MxConfigScope.watch(context, MxConfigBus.domainOf(widget.setKey));
+    return SettingsSwitchRow(
+      title: widget.title,
+      subtitle: widget.subtitle,
+      leading: widget.leading,
+      onTap: widget.onTap,
+      contentPadding: widget.contentPadding,
+      titleStyle: widget.titleStyle,
+      isSplit: widget.isSplit,
+      value: val,
+      onChanged: switchChange,
+    );
+  }
+}
+
+class SettingsSwitchRow extends StatelessWidget {
+  const SettingsSwitchRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.leading,
+    this.onTap,
+    this.contentPadding,
+    this.titleStyle,
+    this.isSplit = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Widget? leading;
+  final void Function(BuildContext context)? onTap;
+  final EdgeInsetsGeometry? contentPadding;
+  final TextStyle? titleStyle;
+  final bool isSplit;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rowStyle = WeekoRowStyle.maybeOf(context);
-    final titleStyle =
-        widget.titleStyle ??
+    final effectiveTitleStyle =
+        titleStyle ??
         theme.textTheme.titleMedium!.copyWith(
-          color: widget.onTap != null && !val
-              ? theme.colorScheme.outline
-              : null,
+          color: onTap != null && !value ? theme.colorScheme.outline : null,
         );
     final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: rowStyle == null
@@ -83,27 +121,23 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       scale: 0.8,
       alignment: .centerRight,
       child: Switch(
-        value: val,
-        onChanged: switchChange,
+        value: value,
+        onChanged: onChanged,
       ),
     );
 
-    final title = Text(widget.title, style: titleStyle);
+    final titleText = Text(title, style: effectiveTitleStyle);
     Widget child(Widget? trailing) => ListTile(
-      contentPadding: rowStyle == null
-          ? widget.contentPadding
-          : WeekoStyle.rowPadding,
-      enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null ? switchChange : () => widget.onTap!(context),
-      title: rowStyle?.title(title) ?? title,
-      subtitle: widget.subtitle != null
-          ? Text(widget.subtitle!, style: subTitleStyle)
-          : null,
-      leading: widget.leading,
+      contentPadding: rowStyle == null ? contentPadding : WeekoStyle.rowPadding,
+      enabled: onTap == null ? true : value,
+      onTap: onTap == null ? () => onChanged(!value) : () => onTap!(context),
+      title: rowStyle?.title(titleText) ?? titleText,
+      subtitle: subtitle != null ? Text(subtitle!, style: subTitleStyle) : null,
+      leading: rowStyle?.showLeading == false ? null : leading,
       trailing: trailing,
     );
 
-    if (widget.isSplit) {
+    if (isSplit) {
       return Row(
         children: [
           Expanded(child: child(null)),

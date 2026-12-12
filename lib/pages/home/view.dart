@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules_sheet.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -81,7 +82,7 @@ class _HomePageState extends CommonPageState<HomePage>
   void _restoreBarsOnTabChange() {
     final index = _homeController.tabController.index;
     if (index == _activeTab) return;
-    _activeTab = index;
+    setState(() => _activeTab = index);
     _mainController.restoreBars();
   }
 
@@ -104,41 +105,68 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    MxConfigScope.watch(context, .recommendationRules);
+    final tabs = _homeController.tabs;
+    final showFilter =
+        tabs.isNotEmpty &&
+        tabs[_activeTab] == .rcmd &&
+        Pref.recommendationRules.showShortcut;
+    final filterAction = showFilter
+        ? IconButton(
+            tooltip: '个性推荐筛选',
+            icon: const Icon(Icons.tune, size: 21),
+            onPressed: () => showRecommendationRules(context),
+          )
+        : null;
     Widget tabBar;
-    if (_homeController.tabs.length > 1) {
+    if (tabs.length > 1) {
       tabBar = Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: SizedBox(
           height: 42,
           width: double.infinity,
-          child: TabBar(
-            controller: _homeController.tabController,
-            tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),
-            isScrollable: true,
-            dividerColor: Colors.transparent,
-            dividerHeight: 0,
-            splashBorderRadius: Style.mdRadius,
-            tabAlignment: TabAlignment.center,
-            unselectedLabelColor: _colorScheme.brightness == Brightness.light
-                ? const Color(0xff606060)
-                : const Color(0xffbcbcbc),
-            labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: Theme.of(context).textTheme.titleSmall,
-            onTap: (_) {
-              feedBack();
-              if (!_homeController.tabController.indexIsChanging) {
-                _homeController.animateToTop();
-              }
-            },
+          child: Row(
+            children: [
+              Expanded(
+                child: TabBar(
+                  controller: _homeController.tabController,
+                  tabs: _homeController.tabs
+                      .map((e) => Tab(text: e.label))
+                      .toList(),
+                  isScrollable: true,
+                  dividerColor: Colors.transparent,
+                  dividerHeight: 0,
+                  splashBorderRadius: Style.mdRadius,
+                  tabAlignment: TabAlignment.center,
+                  unselectedLabelColor:
+                      _colorScheme.brightness == Brightness.light
+                      ? const Color(0xff606060)
+                      : const Color(0xffbcbcbc),
+                  labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelStyle: Theme.of(context).textTheme.titleSmall,
+                  onTap: (_) {
+                    feedBack();
+                    if (!_homeController.tabController.indexIsChanging) {
+                      _homeController.animateToTop();
+                    }
+                  },
+                ),
+              ),
+              ?filterAction,
+            ],
           ),
         ),
+      );
+    } else if (filterAction != null) {
+      tabBar = SizedBox(
+        height: 46,
+        child: Align(alignment: .centerRight, child: filterAction),
       );
     } else {
       tabBar = const SizedBox(height: 6);
     }
-    final tabs = _homeController.tabs;
     final pages = tabs.map((e) => e.page).toList();
     final underlaps = {
       for (final (index, tab) in tabs.indexed)
@@ -148,7 +176,7 @@ class _HomePageState extends CommonPageState<HomePage>
       for (final (index, tab) in tabs.indexed)
         if (tab == HomeTabType.rcmd) index: Style.cardSpace,
     };
-    final tabExtent = tabs.length > 1 ? 46.0 : 6.0;
+    final tabExtent = tabs.length > 1 || showFilter ? 46.0 : 6.0;
     final topPadding = MediaQuery.paddingOf(context).top;
     final showToolbar =
         !_mainController.useSideBar && MediaQuery.isPortraitOf(context);

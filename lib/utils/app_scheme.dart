@@ -122,6 +122,8 @@ abstract final class PiliScheme {
   }) async {
     // if (kDebugMode) debugPrint('onAppLink: $uri');
 
+    uri = BiliVideoLink.playbackUri(uri) ?? uri;
+    if (uri.userInfo.isNotEmpty && uri.scheme == 'bilibili') return false;
     final String scheme = uri.scheme;
     final String host = uri.host;
     final String path = uri.path;
@@ -497,7 +499,8 @@ abstract final class PiliScheme {
       }
     }
 
-    if (!BiliVideoLink.isBilibiliHost(host) && host != b23_tv) {
+    if (uri.userInfo.isNotEmpty ||
+        !BiliVideoLink.isBilibiliHost(host) && host != b23_tv) {
       launchURL();
       return false;
     }
@@ -703,6 +706,7 @@ abstract final class PiliScheme {
         bool hasMatch = PageUtils.viewPgcFromUri(
           path,
           progress: _videoProgress(uri.queryParameters),
+          off: off,
         );
         if (hasMatch) {
           return true;
@@ -716,6 +720,19 @@ abstract final class PiliScheme {
           final queryParameters = uri.queryParameters;
           final part = queryParameters['p'];
           final (rootRpId, secondRpId) = parseCommentId(queryParameters);
+          final cid = int.tryParse(queryParameters['cid'] ?? '');
+          if (cid != null && cid > 0) {
+            PageUtils.toVideoPage(
+              aid: res.av,
+              bvid: res.bv,
+              cid: cid,
+              progress: _videoProgress(queryParameters),
+              off: off,
+              rootRpId: rootRpId,
+              secondRpId: secondRpId,
+            );
+            return true;
+          }
           videoPush(
             res.av,
             res.bv,
@@ -848,7 +865,12 @@ abstract final class PiliScheme {
         return false;
       case 'cheese':
         // https://www.bilibili.com/cheese/play/ss123456
-        bool hasMatch = PageUtils.viewPgcFromUri(path, isPgc: false);
+        bool hasMatch = PageUtils.viewPgcFromUri(
+          path,
+          isPgc: false,
+          progress: _videoProgress(uri.queryParameters),
+          off: off,
+        );
         if (hasMatch) {
           return true;
         }

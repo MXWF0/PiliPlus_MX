@@ -297,10 +297,17 @@ class MxSettingSearchIndex {
               model: item,
               keywords: [
                 ?item.subtitle,
+                if (type == .recommendSetting && item is WidgetSettingModel)
+                  '首页 个性推荐筛选 推荐流 通用过滤',
+                if (item.title == '最低播放量') '播放次数 播放数',
+                if (item.title == '最近发布') '发布时间',
+                if (item.title == '去个性化搜索') '匿名搜索 游客搜索 隐私 偏好 未登录',
+                if (item.title == '打开受支持的链接') '外部跳转 Bilibili b23.tv 默认打开 链接关联',
                 if (item.title == '硬解失败自动切软解') '解码器 容灾 硬件加速 hwdec',
                 if (item.title == '卡顿自动切备用线路') '断流 CDN 容灾 直播 缓冲',
                 if (item.title == '预加载下一集')
                   '连播预取 自动连播 多P 合集 番剧 稍后再看 nextEpisodePrefetch',
+                if (item.title == '稍后再看面板允许操作视频') '播放列表 面板 触控 手势 暂停 快进 触摸',
                 if (item.title == '全屏动态刷新率')
                   'LTPO 匹配 视频帧率 刷新率 24 30 60 adaptiveVideoRefresh',
                 if (item.title == 'HDR 输出' || item.title == 'HDR 测试')
@@ -313,7 +320,7 @@ class MxSettingSearchIndex {
                 if (item.title == '自动低延迟追帧') '直播积压 追帧 加速 1.25 autoLiveCatchUp',
                 if (item.title == '字幕时间微调') '字幕偏移 字幕延迟 sub-delay subtitleDelay',
                 if (item.title == '智能折叠') '合并 相似 去重 复读',
-                if (item.title == '全屏控件') '播放设置 控制栏 发弹幕 自定义 fullscreenBottomControls fullscreenQuickActions',
+                if (item.title == '全屏控件') '播放设置 控制栏 发弹幕 自定义 位置布局 实时预览 编辑播放器 截图 截取视频帧 右上 左下右下 fullscreenBottomControls fullscreenControlPositions fullscreenQuickActions',
                 if (item.title == '精选弹幕') '弹幕过滤 高赞 VIP 精选模式',
                 if (item.title == '下载策略') '仅 Wi-Fi 下载 流量 并发数 限速 downloadWifiOnly downloadConcurrency downloadRateLimit',
                 if (item is SplitModel) ?item.normalModel.subtitle,

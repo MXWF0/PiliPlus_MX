@@ -904,10 +904,8 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
       final TextStyle style = _textTheme.labelMedium!;
       final color = states.contains(WidgetState.disabled)
           ? _colors.onSurfaceVariant.withValues(alpha: 0.38)
-          : states.contains(WidgetState.selected)
+          : states.contains(WidgetState.selected) || glass
           ? _colors.onSurface
-          : glass
-          ? Color.lerp(_colors.onSurfaceVariant, _colors.onSurface, 0.35)
           : _colors.onSurfaceVariant;
       return style.copyWith(
         fontWeight: glass

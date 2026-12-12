@@ -10,7 +10,9 @@ import 'package:PiliPlus/models_new/pagelist/page_item.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
 import 'package:PiliPlus/models_new/search/search_trending/data.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -18,11 +20,29 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class SearchHttp {
+  static Options _options({Map<String, dynamic>? headers}) => Options(
+    headers: headers,
+    extra: Pref.anonymousSearch ? {'account': AnonymousAccount()} : null,
+  );
+
+  static Future<String?> searchDefault() async {
+    final options = _options();
+    final res = await Request().get(
+      Api.searchDefault,
+      queryParameters: await WbiSign.makSign({'web_location': 333.1365}),
+      options: options,
+    );
+    return res.data['code'] == 0
+        ? (res.data['data']?['name'] as String? ?? '')
+        : null;
+  }
+
   // 获取搜索建议
   @pragma('vm:notify-debugger-on-exception')
   static Future<LoadingState<SearchSuggestModel>> searchSuggest({
     required String term,
   }) async {
+    final options = _options();
     final res = await Request().get(
       Api.searchSuggest,
       queryParameters: await WbiSign.makSign({
@@ -31,6 +51,7 @@ abstract final class SearchHttp {
         'spmid': 333.1365,
         'web_location': 333.1365,
       }),
+      options: options,
     );
     final resData = res.data;
     if (resData is Map && resData['code'] == 0) {
@@ -60,6 +81,16 @@ abstract final class SearchHttp {
     String? gaiaVtoken,
     required ValueChanged<String> onSuccess,
   }) async {
+    if (Pref.anonymousSearch) gaiaVtoken = null;
+    final options = _options(
+      headers: {
+        if (gaiaVtoken != null) 'cookie': 'x-bili-gaia-vtoken=$gaiaVtoken',
+        'origin': 'https://search.bilibili.com',
+        'referer':
+            'https://search.bilibili.com/${searchType.name}?keyword=${Uri.encodeComponent(keyword)}',
+        'user-agent': BrowserUa.pc,
+      },
+    );
     final params = await WbiSign.makSign({
       'search_type': searchType.name,
       'keyword': keyword,
@@ -80,15 +111,7 @@ abstract final class SearchHttp {
     final res = await Request().get(
       searchType.api,
       queryParameters: params,
-      options: Options(
-        headers: {
-          if (gaiaVtoken != null) 'cookie': 'x-bili-gaia-vtoken=$gaiaVtoken',
-          'origin': 'https://search.bilibili.com',
-          'referer':
-              'https://search.bilibili.com/${searchType.name}?keyword=${Uri.encodeFull(keyword)}',
-          'user-agent': BrowserUa.pc,
-        },
-      ),
+      options: options,
     );
     final resData = res.data;
     if (resData is Map) {
@@ -206,6 +229,7 @@ abstract final class SearchHttp {
   }) async {
     final res = await Request().get(
       Api.searchTrending,
+      options: _options(),
       queryParameters: {
         'limit': limit,
       },
@@ -222,6 +246,7 @@ abstract final class SearchHttp {
   static Future<LoadingState<SearchRcmdData>> searchRecommend() async {
     final res = await Request().get(
       Api.searchRecommend,
+      options: _options(),
       queryParameters: {
         'build': 8430300,
         'channel': 'master',

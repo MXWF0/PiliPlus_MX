@@ -2,14 +2,13 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/later_view_type.dart';
-import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
+import 'package:PiliPlus/mx/player/watch_later_playback.dart';
 import 'package:PiliPlus/pages/later/base_controller.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
 import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,25 +77,18 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
                     index: index,
                     videoItem: videoItem,
                     ctr: _laterController,
-                    onViewLater: (cid) => PageUtils.toVideoPage(
-                      bvid: videoItem.bvid,
-                      cid: cid,
-                      cover: videoItem.pic,
-                      title: videoItem.title,
-                      dimension: videoItem.dimension,
-                      extraArguments: _baseCtr.isPlayAll.value
-                          ? {
-                              'oid': videoItem.aid,
-                              'sourceType': SourceType.watchLater,
-                              'count': _laterController
-                                  .baseCtr
-                                  .counts[LaterViewType.all.index],
-                              'favTitle': '稍后再看',
-                              'mediaId': _laterController.mid,
-                              'desc': _laterController.asc.value,
-                              'isContinuePlaying': index != 0,
-                            }
-                          : const {'viewLater': true},
+                    onOpen: () => openWatchLaterVideo(
+                      videoItem,
+                      arguments: watchLaterPlaybackArguments(
+                        playAll: _baseCtr.isPlayAll.value,
+                        mid: _laterController.mid,
+                        count: _baseCtr.counts[LaterViewType.all.index],
+                        aid: videoItem.aid,
+                        asc: _laterController.asc.value,
+                        fromCurrent:
+                            index != 0 ||
+                            widget.laterViewType != LaterViewType.all,
+                      ),
                     ),
                   );
                 },

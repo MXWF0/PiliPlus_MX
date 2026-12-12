@@ -10,6 +10,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
 
   String? cardType;
   ThreePoint? threePoint;
+  static final _reasonSeparator = RegExp(r'[\s·|｜/、，,]+');
 
   RcmdVideoItemAppModel.fromJson(Map<String, dynamic> json) {
     aid = json['player_args']?['aid'] ?? parseIntOrNull(json['param']);
@@ -23,7 +24,18 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     title = json['title'];
     goto = json['card_goto'];
     owner = RcmdOwner.fromJson(json, goto);
+    recommendationZone = json['args']?['tname'];
     rcmdReason = json['rcmd_reason'];
+    final labels = rcmdReason?.split(_reasonSeparator) ?? const <String>[];
+    isPortrait = labels.contains('竖屏') || goto == 'vertical_av';
+    if (json['player_args']?['dimension']
+        case {
+          'width': final int width,
+          'height': final int height,
+        }
+        when width > 0 && height > 0) {
+      isPortrait |= height > width;
+    }
     if (rcmdReason == '竖屏') rcmdReason = null;
     //     json['bottom_rcmd_reason'] ??
     //     json['top_rcmd_reason'];
@@ -33,7 +45,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     }
     // 由于app端api并不会直接返回与owner的关注状态
     // 所以借用推荐原因是否为“已关注”、“新关注”判别关注状态，从而与web端接口等效
-    isFollowed = const {'已关注', '新关注'}.contains(rcmdReason);
+    isFollowed = labels.any(const {'已关注', '新关注'}.contains);
     // 如果是，就无需再显示推荐原因，交由view统一处理即可
     if (isFollowed) rcmdReason = null;
 

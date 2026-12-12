@@ -27,6 +27,7 @@ import 'package:PiliPlus/models_new/video/video_note_list/data.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/data.dart';
 import 'package:PiliPlus/models_new/video/video_relation/data.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -45,9 +46,6 @@ import 'package:protobuf/protobuf.dart';
 
 /// view层根据 status 判断渲染逻辑
 abstract final class VideoHttp {
-  static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
-  static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
-
   // 首页推荐视频
   //
   // [desktop] 为 true 时沿用同一个公开网页接口，改用哔哩哔哩官方 Windows
@@ -58,8 +56,11 @@ abstract final class VideoHttp {
   static Future<LoadingState<List<RcmdVideoItemModel>>> rcmdVideoList({
     required int ps,
     required int freshIdx,
+    bool pullToRefresh = false,
     bool desktop = false,
     void Function(List<Map<String, dynamic>>)? onSnapshot,
+    required PersonalRecommendationFilter personalFilter,
+    void Function(int total, int excluded)? onFiltered,
   }) async {
     final Map<String, Object> params;
     if (desktop) {
@@ -69,7 +70,7 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         // 0 初次进入、3 下拉刷新、4 加载更多
-        'fresh_type': freshIdx == 0 ? 0 : 4,
+        'fresh_type': pullToRefresh ? 3 : (freshIdx == 0 ? 0 : 4),
         'x_num': 3,
         'y_num': 4,
         'pc_wx_install': 0,
@@ -83,7 +84,7 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         'brush': freshIdx,
-        'fresh_type': 4,
+        'fresh_type': pullToRefresh ? 3 : 4,
       };
     }
     final res = await Request().get(
@@ -93,12 +94,18 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       List<RcmdVideoItemModel> list = <RcmdVideoItemModel>[];
       final snapshot = <Map<String, dynamic>>[];
+      var excluded = 0;
       for (final i in res.data['data']['item']) {
         if (decodeWebRecommendation(i) case final videoItem?) {
+          if (personalFilter.blocks(videoItem)) {
+            excluded++;
+            continue;
+          }
           list.add(videoItem);
           if (onSnapshot != null) snapshot.add(i);
         }
       }
+      onFiltered?.call(list.length + excluded, excluded);
       if (snapshot.isNotEmpty) onSnapshot!(snapshot);
       return Success(list);
     } else {
@@ -110,8 +117,7 @@ abstract final class VideoHttp {
     Map<String, dynamic> item,
   ) {
     if (_filterWebRcmd(item)) return null;
-    final video = RcmdVideoItemModel.fromJson(item);
-    return RecommendFilter.filterWithExempt(video) ? null : video;
+    return RcmdVideoItemModel.fromJson(item);
   }
 
   static bool _filterWebRcmd(dynamic i) {
@@ -134,18 +140,16 @@ abstract final class VideoHttp {
         GlobalData().blackMids.contains(i['args']['up_id'])) {
       return true;
     }
-    if (enableFilter &&
-        i['args']?['tname'] != null &&
-        zoneRegExp.hasMatch(i['args']['tname'])) {
-      return true;
-    }
     return false;
   }
 
   // 添加额外的loginState变量模拟未登录状态
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
+    bool pullToRefresh = false,
     void Function(List<Map<String, dynamic>>)? onSnapshot,
+    required PersonalRecommendationFilter personalFilter,
+    void Function(int total, int excluded)? onFiltered,
   }) async {
     final params = {
       'build': 8430300,
@@ -168,7 +172,7 @@ abstract final class VideoHttp {
       'network': 'wifi',
       'platform': 'android',
       'player_net': 1,
-      'pull': freshIdx == 0 ? 'true' : 'false',
+      'pull': freshIdx == 0 || pullToRefresh ? 'true' : 'false',
       'qn': 32,
       'recsys_mode': 0,
       's_locale': 'zh_CN',
@@ -198,12 +202,18 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       final list = <RcmdVideoItemAppModel>[];
       final snapshot = <Map<String, dynamic>>[];
+      var excluded = 0;
       for (final i in res.data['data']['items']) {
         if (decodeAppRecommendation(i) case final videoItem?) {
+          if (personalFilter.blocks(videoItem)) {
+            excluded++;
+            continue;
+          }
           list.add(videoItem);
           if (onSnapshot != null) snapshot.add(i);
         }
       }
+      onFiltered?.call(list.length + excluded, excluded);
       if (snapshot.isNotEmpty) onSnapshot!(snapshot);
       return Success(list);
     } else {
@@ -215,20 +225,17 @@ abstract final class VideoHttp {
     Map<String, dynamic> item,
   ) {
     if (_filterAppRcmd(item)) return null;
-    final video = RcmdVideoItemAppModel.fromJson(item);
-    return RecommendFilter.filterWithExempt(video) ? null : video;
+    return RcmdVideoItemAppModel.fromJson(item);
   }
 
   static bool _filterHotAndRank(dynamic i) {
     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
-    if (RecommendFilter.filterTitle(i['title'])) return false;
-    if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
-      return false;
-    }
-    if (enableFilter && i['tname'] != null && zoneRegExp.hasMatch(i['tname'])) {
-      return false;
-    }
-    return true;
+    return !RecommendFilter.current.blocksHotAndRank(
+      title: i['title'],
+      likes: i['stat']['like'],
+      views: i['stat']['view'],
+      zone: i['tname'],
+    );
   }
 
   // 最热视频
@@ -439,10 +446,10 @@ abstract final class VideoHttp {
       final items = (res.data['data'] as List?)
           ?.whereNotBlocked((e) => e['owner']?['mid'])
           .map((i) => HotVideoItemModel.fromJson(i));
-      final list = RecommendFilter.applyFilterToRelatedVideos
-          ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
-          : items?.toList();
-      return Success(list);
+      final filter = RecommendFilter.current;
+      return Success(
+        items?.where((item) => !filter.blocksRelated(item)).toList(),
+      );
     } else {
       return Error(res.data['message']);
     }

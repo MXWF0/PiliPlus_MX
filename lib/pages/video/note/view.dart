@@ -58,6 +58,7 @@ class _NoteListPageState extends State<NoteListPage>
   @override
   Widget buildPage() {
     return Material(
+      type: MaterialType.transparency,
       child: MiniScaffold(
         body: Column(
           children: [

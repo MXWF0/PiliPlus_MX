@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show SelectItem, Setting, SettingSwitch;
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ImSettingsItem extends StatelessWidget {
@@ -26,7 +27,7 @@ class ImSettingsItem extends StatelessWidget {
 
     const titleStyle = TextStyle(fontSize: 14);
     final colorScheme = ColorScheme.of(context);
-    final outline = colorScheme.outline;
+    final outline = colorScheme.onSurfaceVariant;
     final subtitleStyle = TextStyle(fontSize: 13, color: outline);
 
     if (item.hasSwitch_1()) {
@@ -40,7 +41,7 @@ class ImSettingsItem extends StatelessWidget {
       }
 
       return ListTile(
-        dense: true,
+        minTileHeight: WeekoStyle.minActionHeight,
         onTap: onChanged,
         title: Text(
           item.switch_1.title,
@@ -81,7 +82,7 @@ class ImSettingsItem extends StatelessWidget {
         }
       }
       return ListTile(
-        dense: true,
+        minTileHeight: WeekoStyle.minActionHeight,
         onTap: onRedirect,
         title: Text(
           item.redirect.title,
@@ -135,7 +136,7 @@ class ImSettingsItem extends StatelessWidget {
               selected ??= e.text;
             }
             return ListTile(
-              dense: true,
+              minTileHeight: WeekoStyle.minActionHeight,
               onTap: () async {
                 if (!e.selected) {
                   for (final i in item.select.item) {

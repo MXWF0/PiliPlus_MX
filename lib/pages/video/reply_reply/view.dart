@@ -1,7 +1,6 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -144,34 +143,24 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
-    return SimpleColoredBox(
-      color: theme.canvasColor,
-      child: MiniScaffold(
-        body: widget.isVideoDetail
-            ? Column(
-                children: [
-                  _sheetTitle(),
-                  Expanded(child: child()),
-                ],
-              )
-            : child(),
-      ),
+    final panel = MiniScaffold(
+      body: widget.isVideoDetail
+          ? Column(
+              children: [
+                _sheetTitle(),
+                Expanded(child: child()),
+              ],
+            )
+          : child(),
+    );
+    return RepaintBoundary(
+      child: SimpleColoredBox(color: theme.canvasColor, child: panel),
     );
   }
 
   Widget _headerSurface(Widget child) {
-    final scheme = theme.colorScheme;
-    final glass = theme.extension<SurfaceMaterialTheme>()?.enabled == true;
     return Material(
-      // Keep the acrylic tint without sampling each reply as it scrolls by.
-      color: glass
-          ? Color.alphaBlend(
-              AdvancedMaterials.tint(scheme).withValues(
-                alpha: AdvancedMaterials.toolbarOpacity(scheme.brightness),
-              ),
-              theme.canvasColor,
-            )
-          : scheme.surface,
+      color: theme.canvasColor,
       child: child,
     );
   }

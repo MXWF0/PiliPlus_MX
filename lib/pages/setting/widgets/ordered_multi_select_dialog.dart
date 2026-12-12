@@ -1,6 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_order_list.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
-import 'package:PiliPlus/pages/setting/widgets/checkbox_num_list_tile.dart';
-import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 class OrderedMultiSelectDialog<T> extends StatefulWidget {
@@ -22,63 +21,71 @@ class OrderedMultiSelectDialog<T> extends StatefulWidget {
 
 class _OrderedMultiSelectDialogState<T>
     extends State<OrderedMultiSelectDialog<T>> {
-  late Map<T, int> _tempValues;
-
-  @override
-  void initState() {
-    super.initState();
-    _tempValues = {for (final (i, j) in widget.initValues.indexed) j: i + 1};
-  }
+  late final List<T> _selected = widget.initValues.toSet().toList();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final unselected = widget.values.keys.where(
+      (item) => !_selected.contains(item),
+    );
     return WeekoDialog(
       title: widget.title,
-      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      content: WeekoCard(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.values.entries.map((i) {
-              return Builder(
-                builder: (context) {
-                  return OrderedCheckboxListTile(
-                    dense: true,
-                    value: _tempValues[i.key],
-                    title: Text(
-                      i.value,
-                      style: theme.textTheme.titleMedium!,
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      content: SizedBox(
+        width: 360,
+        child: MxOrderList(
+          shrinkWrap: true,
+          header: const MxOrderHint(detail: '已勾选的项目按从上到下的顺序使用'),
+          itemCount: _selected.length,
+          onReorderItem: (oldIndex, newIndex) => setState(() {
+            _selected.insert(newIndex, _selected.removeAt(oldIndex));
+          }),
+          itemBuilder: (context, index) {
+            final item = _selected[index];
+            return CheckboxListTile(
+              key: ValueKey(item),
+              controlAffinity: ListTileControlAffinity.trailing,
+              title: Text(widget.values[item] ?? item.toString()),
+              value: true,
+              onChanged: (_) => setState(() => _selected.removeAt(index)),
+            );
+          },
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_selected.isNotEmpty && unselected.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: Text('未选择', style: WeekoStyle.sectionTitle(context)),
+                ),
+              for (final item in unselected)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: WeekoCard(
+                    radius: WeekoStyle.smallCardRadius,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: CheckboxListTile(
+                            controlAffinity: ListTileControlAffinity.trailing,
+                            title: Text(widget.values[item]!),
+                            value: false,
+                            onChanged: (_) =>
+                                setState(() => _selected.add(item)),
+                          ),
+                        ),
+                        const SizedBox(width: WeekoStyle.minActionHeight + 8),
+                      ],
                     ),
-                    onChanged: (value) {
-                      if (value == null) {
-                        _tempValues[i.key] = _tempValues.length + 1;
-                        (context as Element).markNeedsBuild();
-                      } else {
-                        final pos = _tempValues.remove(i.key)!;
-                        if (pos == _tempValues.length + 1) {
-                          (context as Element).markNeedsBuild();
-                        } else {
-                          _tempValues.updateAll(
-                            (key, value) => value > pos ? value - 1 : value,
-                          );
-                          setState(() {});
-                        }
-                      }
-                    },
-                  );
-                },
-              );
-            }).toList(),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
       actions: WeekoActionRow(
         onCancel: () => Navigator.of(context).pop(),
-        onConfirm: () {
-          assert(_tempValues.values.isSorted(Comparable.compare));
-          Navigator.of(context).pop(_tempValues.keys.toList());
-        },
+        onConfirm: () => Navigator.of(context).pop(_selected),
       ),
     );
   }

@@ -1,8 +1,9 @@
 import 'package:PiliPlus/common/widgets/pair.dart';
-import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/models/common/home_tab_type.dart';
+import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
+import 'package:PiliPlus/mx/design/mx_order_list.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -15,12 +16,11 @@ class BarSetPage extends StatefulWidget {
   State<BarSetPage> createState() => _BarSetPageState();
 }
 
-class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
+class _BarSetPageState extends State<BarSetPage> {
   late final String key;
   late final String title;
   late final List<Pair<EnumWithLabel, bool>> list;
   late final bool requireAll;
-  late EdgeInsets padding;
 
   @override
   void initState() {
@@ -49,13 +49,6 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
     }
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final viewPad = MediaQuery.viewPaddingOf(context);
-    padding = .only(top: 10, right: viewPad.right + 34, bottom: viewPad.bottom);
-  }
-
   Future<void> saveEdit() async {
     if (!list.any((entry) => entry.second)) {
       SmartDialog.showToast('至少保留一个标签页');
@@ -82,45 +75,49 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Text('$title编辑'),
-        actions: [
-          TextButton(onPressed: onReset, child: const Text('重置')),
-          TextButton(onPressed: saveEdit, child: const Text('保存')),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: ReorderableListView(
+    return MxOrderPage(
+      title: title,
+      actionLabel: '保存',
+      onSave: saveEdit,
+      onReset: onReset,
+      body: (padding) => MxOrderList(
+        padding: padding,
+        itemCount: list.length,
         onReorderItem: onReorderItem,
-        proxyDecorator: proxyDecorator,
-        footer: Padding(
-          padding: padding,
-          child: const Align(
-            alignment: Alignment.centerRight,
-            child: Text('*长按拖动排序'),
-          ),
+        header: MxOrderHint(
+          detail: requireAll ? '按底部导航栏从左到右排列' : '勾选要显示的首页标签，至少保留一项',
         ),
-        children: list
-            .map(
-              (e) => requireAll
-                  ? ListTile(
-                      key: ValueKey(e.hashCode),
-                      title: Text(e.first.label),
-                      leading: const Icon(Icons.drag_indicator_rounded),
-                    )
-                  : CheckboxListTile(
-                      key: ValueKey(e.hashCode),
-                      value: e.second,
-                      onChanged: (bool? value) {
-                        e.second = value!;
-                        setState(() {});
-                      },
-                      title: Text(e.first.label),
-                      secondary: const Icon(Icons.drag_indicator_rounded),
-                    ),
-            )
-            .toList(),
+        itemBuilder: (context, index) {
+          final entry = list[index];
+          final bar = entry.first;
+          final leading = switch (bar) {
+            NavigationBarType(:final icon) => icon,
+            HomeTabType.live => const Icon(Icons.live_tv_outlined),
+            HomeTabType.rcmd => const Icon(Icons.recommend_outlined),
+            HomeTabType.hot => const Icon(Icons.local_fire_department_outlined),
+            HomeTabType.rank => const Icon(Icons.grid_view_outlined),
+            HomeTabType.bangumi => const Icon(Icons.animation_outlined),
+            HomeTabType.cinema => const Icon(Icons.movie_outlined),
+            _ => null,
+          };
+          const insets = EdgeInsetsDirectional.only(start: 16);
+          return requireAll
+              ? ListTile(
+                  key: ValueKey(bar),
+                  contentPadding: insets,
+                  leading: leading,
+                  title: Text(bar.label),
+                )
+              : CheckboxListTile(
+                  key: ValueKey(bar),
+                  contentPadding: insets,
+                  controlAffinity: ListTileControlAffinity.trailing,
+                  value: entry.second,
+                  onChanged: (value) => setState(() => entry.second = value!),
+                  title: Text(bar.label),
+                  secondary: leading,
+                );
+        },
       ),
     );
   }

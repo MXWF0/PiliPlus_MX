@@ -366,6 +366,7 @@ abstract final class AdvancedMaterials {
         if (glassEnabled &&
             isDark &&
             (playerOverlay ||
+                kind == SurfaceMaterialKind.bottomSheet ||
                 kind == SurfaceMaterialKind.menu &&
                     material.color == playerMenuColor)) {
           final layered =

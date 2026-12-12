@@ -59,7 +59,7 @@ class _NormalItemState extends State<NormalItem> {
           : () => widget.onTap!(context, refresh),
       title: rowStyle?.title(title) ?? title,
       subtitle: subtitle,
-      leading: widget.leading,
+      leading: rowStyle?.showLeading == false ? null : widget.leading,
       trailing: widget.getTrailing?.call(theme),
     );
   }

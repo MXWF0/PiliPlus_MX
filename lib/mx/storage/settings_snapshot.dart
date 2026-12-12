@@ -1,5 +1,6 @@
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/mx/display/display_options.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules.dart';
 
 const localSettingsKeys = {
   SettingBoxKey.webdavUri,
@@ -20,11 +21,20 @@ Map<String, dynamic> readSettingsBox(Object? value, String name) {
     throw FormatException('设置备份中的 $name 必须是 JSON 对象');
   }
   if (name == 'setting') {
+    RecommendationRules.fromSettings((key) => value[key]);
     for (final entry in value.entries) {
       final valid = switch (entry.key) {
         SettingBoxKey.nextEpisodePrefetch ||
+        SettingBoxKey.anonymousSearch ||
+        SettingBoxKey.watchLaterVideoTouch ||
         SettingBoxKey.autoLiveCatchUp ||
         SettingBoxKey.adaptiveVideoRefresh => entry.value is bool,
+        SettingBoxKey.fullscreenControlPositions => switch (entry.value) {
+          final Map positions => positions.entries.every(
+            (entry) => entry.key is String && entry.value is String,
+          ),
+          _ => false,
+        },
         SettingBoxKey.danmakuVariantRules => switch (entry.value) {
           final List rules => rules.every((rule) => rule is String),
           _ => false,

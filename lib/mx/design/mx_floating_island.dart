@@ -169,11 +169,8 @@ class MxCapsuleIsland extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
-    final glass = AdvancedMaterials.isEnabled(context);
-
-    final content = SizedBox(
+  Widget build(BuildContext context) => MxIslandSurface(
+    child: SizedBox(
       height: height,
       child: Padding(
         padding: padding,
@@ -183,7 +180,25 @@ class MxCapsuleIsland extends StatelessWidget {
           children: children,
         ),
       ),
-    );
+    ),
+  );
+}
+
+/// The floating island surface without a fixed height, for multiline controls.
+class MxIslandSurface extends StatelessWidget {
+  const MxIslandSurface({
+    super.key,
+    this.shape = const StadiumBorder(),
+    required this.child,
+  });
+
+  final OutlinedBorder shape;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final glass = AdvancedMaterials.isEnabled(context);
 
     final surfaceMaterial = Material(
       type: MaterialType.card,
@@ -192,15 +207,15 @@ class MxCapsuleIsland extends StatelessWidget {
       shadowColor: _islandShadowColor(colors, glass),
       surfaceTintColor: Colors.transparent,
       shape: glass
-          ? const StadiumBorder()
-          : StadiumBorder(
+          ? shape
+          : shape.copyWith(
               side: BorderSide(
                 color: colors.outlineVariant.withValues(alpha: 0.35),
                 width: 0.8,
               ),
             ),
       clipBehavior: Clip.antiAlias,
-      child: content,
+      child: child,
     );
 
     if (glass) {

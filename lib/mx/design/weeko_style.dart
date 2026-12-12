@@ -237,9 +237,15 @@ class WeekoInlineBadge extends StatelessWidget {
 /// Passes presentation to the original controls without rebuilding their models
 /// or replacing their callbacks.
 class WeekoRowStyle extends InheritedWidget {
-  const WeekoRowStyle({super.key, this.titleBadge, required super.child});
+  const WeekoRowStyle({
+    super.key,
+    this.titleBadge,
+    this.showLeading = true,
+    required super.child,
+  });
 
   final Widget? titleBadge;
+  final bool showLeading;
 
   static WeekoRowStyle? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WeekoRowStyle>();
@@ -257,7 +263,8 @@ class WeekoRowStyle extends InheritedWidget {
 
   @override
   bool updateShouldNotify(WeekoRowStyle oldWidget) =>
-      oldWidget.titleBadge != titleBadge;
+      oldWidget.titleBadge != titleBadge ||
+      oldWidget.showLeading != showLeading;
 }
 
 class WeekoActionRow extends StatelessWidget {
@@ -366,9 +373,11 @@ class WeekoDialog extends StatelessWidget {
 class WeekoSheetHandle extends StatelessWidget {
   const WeekoSheetHandle({super.key});
 
+  static const double height = 16;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
     child: Center(
       child: DecoratedBox(
         decoration: ShapeDecoration(
@@ -398,6 +407,29 @@ class WeekoSheetSurface extends StatelessWidget {
   final bool expand;
   final bool isolateContentRepaint;
 
+  static Widget material(
+    BuildContext context, {
+    required Widget child,
+    ShapeBorder? shape,
+    Color? color,
+  }) {
+    final theme = Theme.of(context);
+    final glass = theme.extension<SurfaceMaterialTheme>()?.enabled == true;
+    return SurfaceMaterial(
+      kind: SurfaceMaterialKind.bottomSheet,
+      material: Material(
+        color: color ?? theme.colorScheme.surface,
+        shape:
+            shape ??
+            (MediaQuery.isPortraitOf(context)
+                ? WeekoStyle.sheetShape
+                : WeekoStyle.dialogShape),
+        clipBehavior: Clip.antiAlias,
+        child: glass ? _WeekoGlassScope(enabled: true, child: child) : child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isPortrait = MediaQuery.isPortraitOf(context);
@@ -416,18 +448,7 @@ class WeekoSheetSurface extends StatelessWidget {
         if (expand) Expanded(child: body) else Flexible(child: body),
       ],
     );
-    final glass =
-        Theme.of(context).extension<SurfaceMaterialTheme>()?.enabled == true;
-    final material = Material(
-      color: Theme.of(context).colorScheme.surface,
-      shape: isPortrait ? WeekoStyle.sheetShape : WeekoStyle.dialogShape,
-      clipBehavior: .antiAlias,
-      child: glass ? _WeekoGlassScope(enabled: true, child: content) : content,
-    );
-    final surface = SurfaceMaterial(
-      kind: SurfaceMaterialKind.bottomSheet,
-      material: material,
-    );
+    final surface = material(context, child: content);
     if (isPortrait) return surface;
     return Padding(
       padding: margin ?? const EdgeInsets.all(12),
@@ -533,21 +554,18 @@ Future<T?> showWeekoActionSheet<T>(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             WeekoStyle.pageInset,
-            4,
+            0,
             WeekoStyle.pageInset,
             WeekoStyle.pageInset,
           ),
           child: Column(
             mainAxisSize: .min,
             crossAxisAlignment: .stretch,
-            spacing: 12,
+            spacing: 8,
             children: [
               if (title != null)
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
                   child: Semantics(
                     header: true,
                     child: Text(title, style: theme.textTheme.titleMedium),

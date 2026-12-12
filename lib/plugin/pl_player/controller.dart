@@ -484,7 +484,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final horizontalPreview = Pref.horizontalPreview;
   late final showDmChart = Pref.showDmChart;
   late final showViewPoints = Pref.showViewPoints;
-  late final showFsScreenshotBtn = Pref.showFsScreenshotBtn;
   late final showFsLockBtn = Pref.showFsLockBtn;
   late final keyboardControl = Pref.keyboardControl;
   late final uiScale = Pref.uiScale;
@@ -1169,6 +1168,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           end: current.end,
           extras: current.extras,
         );
+        _processing = true;
+        _failover.beginOpening();
         _watchStats?.setPlaying(false);
         player.setProperty('hwdec', _failover.software ? 'no' : hwdec ?? 'no');
         await player.open(media, play: false);
@@ -1182,17 +1183,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         SmartDialog.showToast(
           action == .software
               ? '硬解异常，已自动切换软解'
-              : '当前线路卡顿，已切换备用线路 (${_failover.line + 1}/${_playbackLines.length})',
+              : '正在尝试备用线路 (${_failover.line + 1}/${_playbackLines.length})',
         );
       } catch (error, stack) {
         if (!_currentSource(revision)) return;
         Utils.reportError(error, stack);
-        if (dataSource is NetworkSource) {
-          Timer.run(() {
-            if (_currentSource(revision)) {
-              _failover.error('connection timed out');
-            }
-          });
+        if (_processing && dataSource is NetworkSource) {
+          _failover.sourceFailed();
+        }
+      } finally {
+        if (_processing) {
+          _processing = false;
+          _syncWatchStats();
+          if (_currentSource(revision)) {
+            _failover.finishOpening(buffering: isBuffering.value);
+          }
         }
       }
     });
@@ -1373,9 +1378,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       ///completed
       stream.completed.listen((bool completed) {
-        if (completed) {
+        if (completed && !_processing) {
           if (isLive && _failover.active) {
-            _reportPlaybackError('connection timed out');
+            _failover.sourceFailed();
           } else {
             _failover.setActive(false);
           }
@@ -1397,8 +1402,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       stream.position.listen((Duration position) {
         if (!_processing) _watchStats?.sample(position);
         if (!_processing && position > Duration.zero) {
+          if (player.state.playing && position > _lastPlaybackPosition) {
+            _failover.advancing();
+          }
           _lastPlaybackPosition = position;
-          if (player.state.playing) _failover.advancing();
         }
         final posInSeconds = position.inSeconds;
 
@@ -1474,6 +1481,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     danmakuController?.clear();
     _watchSeeks++;
+    _failover.setSeeking(true);
     _syncWatchStats();
     try {
       await _videoPlayerController?.seek(position);
@@ -1482,6 +1490,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       if (kDebugMode) debugPrint('seek failed: $e');
     } finally {
       _watchSeeks--;
+      if (_playerCount > 0 && _watchSeeks == 0 && !isSeeking.value) {
+        _failover.setSeeking(false, buffering: isBuffering.value);
+      }
       _syncWatchStats();
     }
   }
@@ -1570,7 +1581,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void onSeekEnd() {
-    _failover.setSeeking(false, buffering: isBuffering.value);
+    if (_watchSeeks == 0) {
+      _failover.setSeeking(false, buffering: isBuffering.value);
+    }
     hidePreviewIfNeeded();
     hasToasted = false;
     isSeeking.value = false;

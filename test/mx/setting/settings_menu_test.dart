@@ -49,14 +49,14 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('213 catalogue keys are unique and all current models are grouped', () {
+  test('223 catalogue keys are unique and all current models are grouped', () {
     expect(settingLayout, hasLength(9));
     final declaredKeys = settingLayout.values
         .expand((groups) => groups)
         .expand((group) => group.keys)
         .toList();
-    expect(declaredKeys, hasLength(213));
-    expect(declaredKeys.toSet(), hasLength(213));
+    expect(declaredKeys, hasLength(223));
+    expect(declaredKeys.toSet(), hasLength(223));
 
     for (final (type, items) in models.entries.map((e) => (e.key, e.value))) {
       final grouped = groupSettings(type, items);
@@ -142,6 +142,14 @@ void main() {
     expect(keys('半透明'), contains('colorSetting:材质不透明度'));
     expect(keys('长按倍速'), contains('playSpeedSet:动态长按倍速'));
     expect(keys('全屏SC'), contains('fullScreenSC:设置'));
+    expect(keys('实时预览 位置布局'), contains('playSetting:全屏控件'));
+    expect(keys('竖屏'), contains('recommendSetting:过滤竖屏视频'));
+    expect(keys('点赞率'), contains('recommendSetting:最低点赞率'));
+    expect(keys('分区关键词'), contains('recommendSetting:分区关键词'));
+    expect(keys('匿名搜索'), contains(SettingBoxKey.anonymousSearch));
+    if (Platform.isAndroid) {
+      expect(keys('链接关联'), contains('extraSetting:打开受支持的链接'));
+    }
     expect(keys('观影时长').first, 'privacySetting:观影统计');
     expect(keys('   '), isEmpty);
     expect(keys('完全无关的词'), isEmpty);
@@ -305,7 +313,11 @@ void main() {
               children: [
                 const MxSettingRow(
                   type: .extraSetting,
-                  model: NormalModel(title: '最大缓存大小', subtitle: '缓存设置'),
+                  model: NormalModel(
+                    title: '最大缓存大小',
+                    subtitle: '缓存设置',
+                    leading: Icon(Icons.storage),
+                  ),
                 ),
                 const MxSettingRow(
                   type: .extraSetting,
@@ -313,6 +325,7 @@ void main() {
                     title: '开关',
                     setKey: 'test-restart',
                     needReboot: true,
+                    leading: Icon(Icons.tune),
                   ),
                 ),
                 MxSettingRow(type: .styleSetting, model: popup),
@@ -325,6 +338,7 @@ void main() {
         find.byType(setting_tile.ListTile),
       );
       expect(tiles, hasLength(3));
+      expect(tiles.map((tile) => tile.leading), everyElement(isNull));
       for (final tile in tiles.take(2)) {
         final title = tile.title;
         final content = title is KeyedSubtree ? title.child : title;

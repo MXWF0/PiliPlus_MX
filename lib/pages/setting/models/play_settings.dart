@@ -154,6 +154,14 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.nextEpisodePrefetch,
       defaultVal: false,
     ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: '稍后再看面板允许操作视频',
+      subtitle: '开启后可直接操作面板上方的视频。关闭时需先收起面板。',
+      leading: Icon(Icons.touch_app_outlined),
+      setKey: SettingBoxKey.watchLaterVideoTouch,
+      defaultVal: false,
+    ),
   const SwitchModel(
     title: '滑动跳转预览视频缩略图',
     leading: Icon(Icons.preview_outlined),
@@ -298,7 +306,7 @@ List<SettingsModel> get playSettings => [
   ),
   NormalModel(
     title: '全屏控件',
-    subtitle: '调整全屏底栏和更多设置快捷项的显示与顺序',
+    subtitle: '预览并调整全屏按钮的位置、顺序与显示',
     leading: const Icon(Icons.tune),
     onTap: (context, _) => showFullscreenPanel(context),
   ),

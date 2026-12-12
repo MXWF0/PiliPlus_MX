@@ -1,8 +1,7 @@
-import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
+import 'package:PiliPlus/mx/design/mx_order_list.dart';
 import 'package:PiliPlus/pages/fav/video/controller.dart';
 import 'package:PiliPlus/pages/fav/video/widgets/item.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -18,8 +17,7 @@ class FavFolderSortPage extends StatefulWidget {
   State<FavFolderSortPage> createState() => _FavFolderSortPageState();
 }
 
-class _FavFolderSortPageState extends State<FavFolderSortPage>
-    with ReorderMixin {
+class _FavFolderSortPageState extends State<FavFolderSortPage> {
   FavController get _favController => widget.favController;
   bool _saving = false;
   bool _dragging = false;
@@ -30,17 +28,10 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: const Text('收藏夹排序'),
-        actions: [
-          TextButton(
-            onPressed: _saving || _dragging ? null : _save,
-            child: Text(_saving ? '保存中…' : '完成'),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+    return MxOrderPage(
+      title: '收藏夹排序',
+      onSave: _saving || _dragging ? null : _save,
+      actionLabel: _saving ? '保存中…' : '完成',
       body: _buildBody,
     );
   }
@@ -68,48 +59,31 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
   }
 
   void onReorderItem(int oldIndex, int newIndex) {
-    if (oldIndex == 0 || newIndex == 0) {
-      SmartDialog.showToast('默认收藏夹不支持排序');
-      return;
-    }
-
     sortList.insert(newIndex, sortList.removeAt(oldIndex));
 
     setState(() {});
   }
 
-  Widget get _buildBody {
-    return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
+  Widget _buildBody(EdgeInsets padding) {
+    return MxOrderList(
+      firstMovableIndex: 1,
+      reorderEnabled: !_saving,
       onReorderStart: (_) => setState(() => _dragging = true),
       onReorderEnd: (_) => setState(() => _dragging = false),
       onReorderItem: onReorderItem,
-      proxyDecorator: proxyDecorator,
-      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: sortList.length,
-      padding:
-          MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
-          const EdgeInsets.only(bottom: 100),
+      padding: padding,
+      header: const MxOrderHint(detail: '默认收藏夹始终位于首位'),
       itemBuilder: (context, index) {
         final item = sortList[index];
-        final key = item.id.toString();
-        final child = SizedBox(
+        return SizedBox(
+          key: ValueKey(item.id),
           height: 110,
           child: FavVideoItem(
-            heroTag: key,
+            heroTag: item.id.toString(),
             item: item,
-            onLongPress: index == 0
-                ? () => SmartDialog.showToast('默认收藏夹不支持排序')
-                : null,
           ),
         );
-        return index == 0 || _saving
-            ? KeyedSubtree(key: ValueKey(item.id), child: child)
-            : ReorderableDelayedDragStartListener(
-                key: ValueKey(item.id),
-                index: index,
-                child: child,
-              );
       },
     );
   }

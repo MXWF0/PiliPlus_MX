@@ -30,6 +30,27 @@ sealed class SettingsModel {
   });
 }
 
+class WidgetSettingModel extends SettingsModel {
+  const WidgetSettingModel({
+    required this.title,
+    required this.builder,
+    super.subtitle,
+  });
+
+  @override
+  final String title;
+  final WidgetBuilder builder;
+
+  @override
+  String get effectiveTitle => title;
+
+  @override
+  String? get effectiveSubtitle => subtitle;
+
+  @override
+  Widget get widget => Builder(builder: builder);
+}
+
 class SplitModel extends SettingsModel {
   const SplitModel({
     super.contentPadding,

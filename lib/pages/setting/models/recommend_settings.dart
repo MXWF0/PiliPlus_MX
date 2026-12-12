@@ -1,11 +1,10 @@
-import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/home_video_menu_action.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules_sheet.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
-import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -77,63 +76,7 @@ List<SettingsModel> get recommendSettings => [
       }
     },
   ),
-  getVideoFilterSelectModel(
-    title: '点赞率',
-    suffix: '%',
-    key: SettingBoxKey.minLikeRatioForRecommend,
-    values: [0, 1, 2, 3, 4],
-    onChanged: (value) => RecommendFilter.minLikeRatioForRecommend = value,
-    filterScope: 'Web推荐、热门、分区',
-  ),
-  getBanWordModel(
-    title: '标题关键词过滤',
-    key: SettingBoxKey.banWordForRecommend,
-    onChanged: (value) {
-      RecommendFilter.rcmdRegExp = value;
-      RecommendFilter.enableFilter = value.pattern.isNotEmpty;
-    },
-    banScope: '推荐、热门、分区、相关视频',
-  ),
-  getBanWordModel(
-    title: '分区关键词过滤',
-    key: SettingBoxKey.banWordForZone,
-    onChanged: (value) {
-      VideoHttp.zoneRegExp = value;
-      VideoHttp.enableFilter = value.pattern.isNotEmpty;
-    },
-    banScope: 'App推荐、热门、分区',
-  ),
-  getVideoFilterSelectModel(
-    title: '视频时长',
-    suffix: 's',
-    key: SettingBoxKey.minDurationForRcmd,
-    values: [0, 30, 60, 90, 120],
-    onChanged: (value) => RecommendFilter.minDurationForRcmd = value,
-    filterScope: '推荐、相关视频',
-  ),
-  getVideoFilterSelectModel(
-    title: '播放量',
-    key: SettingBoxKey.minPlayForRcmd,
-    values: [0, 50, 100, 500, 1000],
-    onChanged: (value) => RecommendFilter.minPlayForRcmd = value,
-    filterScope: '推荐、热门、分区、相关视频',
-  ),
-  SwitchModel(
-    title: '已关注UP豁免推荐过滤',
-    subtitle: '推荐中已关注用户发布的内容不会被过滤',
-    leading: const Icon(Icons.favorite_border_outlined),
-    setKey: SettingBoxKey.exemptFilterForFollowed,
-    defaultVal: true,
-    onChanged: (value) => RecommendFilter.exemptFilterForFollowed = value,
-  ),
-  SwitchModel(
-    title: '过滤器也应用于详情页相关视频',
-    subtitle: '其它（如热门视频、搜索等）均不受过滤器影响，无法豁免相关视频中的已关注UP',
-    leading: const Icon(Icons.explore_outlined),
-    setKey: SettingBoxKey.applyFilterToRelatedVideos,
-    defaultVal: true,
-    onChanged: (value) => RecommendFilter.applyFilterToRelatedVideos = value,
-  ),
+  ...recommendationFilterSettings,
 ];
 
 Future<void> _showRcmdSourceDialog(

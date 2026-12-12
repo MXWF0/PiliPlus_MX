@@ -39,6 +39,7 @@ import 'package:PiliPlus/mx/dlna/dlna_remote_controller.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/mx/player/dual_subtitle.dart';
 import 'package:PiliPlus/mx/player/playback_failover.dart';
+import 'package:PiliPlus/mx/player/watch_later_sheet.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
@@ -118,6 +119,7 @@ class VideoDetailController extends GetxController
   late bool isFileSource;
   late bool _mediaDesc = false;
   late final RxList<MediaListItemModel> mediaList = <MediaListItemModel>[].obs;
+  late final Future<void> _initialMediaListLoad;
   late String watchLaterTitle;
 
   /// tabs相关配置
@@ -142,6 +144,7 @@ class VideoDetailController extends GetxController
   final RxBool _autoPlay = Pref.autoPlayEnable.obs;
 
   final videoPlayerKey = GlobalKey();
+  final videoBoundsKey = GlobalKey();
   final childKey = GlobalKey<MiniScaffoldState>();
 
   VideoDetailController() {
@@ -452,7 +455,7 @@ class VideoDetailController extends GetxController
     } else if (isPlayAll) {
       watchLaterTitle = args['favTitle'];
       _mediaDesc = args['desc'];
-      getMediaList();
+      _initialMediaListLoad = getMediaList();
     }
 
     tabCtr = TabController(
@@ -523,9 +526,14 @@ class VideoDetailController extends GetxController
   }
 
   void showMediaListPanel(BuildContext context) {
-    if (mediaList.isNotEmpty) {
-      Widget panel() => MediaListPanel(
+    final resizable =
+        sourceType == SourceType.watchLater && MediaQuery.isPortraitOf(context);
+    if (resizable || mediaList.isNotEmpty) {
+      Widget panel([ScrollController? scrollController]) => MediaListPanel(
+        enableSlide: !resizable,
         mediaList: mediaList,
+        scrollController: scrollController,
+        initialLoad: resizable ? _initialMediaListLoad : null,
         onChangeEpisode: (episode) {
           try {
             ugcIntroCtr.onChangeEpisode(episode);
@@ -567,12 +575,28 @@ class VideoDetailController extends GetxController
               }
             : null,
       );
-      if (plPlayerController.isFullScreen.value || showVideoSheet) {
+      if (resizable) {
+        final videoBounds =
+            videoBoundsKey.currentContext?.findRenderObject() as RenderBox?;
+        showWatchLaterSheet(
+          context,
+          videoBottom:
+              videoBounds
+                  ?.localToGlobal(Offset(0, videoBounds.size.height))
+                  .dy ??
+              (MediaQuery.viewPaddingOf(context).top + videoHeight),
+          allowVideoTouch: Pref.watchLaterVideoTouch,
+          darkVideoPage: plPlayerController.darkVideoPage,
+          buildPlaylist: panel,
+        );
+      } else if (plPlayerController.isFullScreen.value || showVideoSheet) {
         PageUtils.showVideoBottomSheet(
           context,
-          child: plPlayerController.darkVideoPage
-              ? Theme(data: ThemeUtils.darkTheme, child: panel())
-              : panel(),
+          useSharedSurface: true,
+          panelTheme: plPlayerController.darkVideoPage
+              ? ThemeUtils.darkTheme
+              : null,
+          child: panel(),
         );
       } else {
         childKey.currentState?.showBottomSheet(
@@ -771,7 +795,10 @@ class VideoDetailController extends GetxController
     playerInit(preserveFrame: Platform.isAndroid);
   }
 
-  Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
+  Future<void>? initPlayerIfNeeded(
+    bool autoFullScreenFlag, {
+    bool reload = false,
+  }) {
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
             (isFileSource
@@ -779,6 +806,12 @@ class VideoDetailController extends GetxController
                 : videoPlayerKey.currentState?.mounted == true)) {
       return playerInit(
         autoFullScreenFlag: autoFullScreenFlag && _autoPlay.value,
+        preserveFrame:
+            reload &&
+            Platform.isAndroid &&
+            videoState.value &&
+            plPlayerController.cid == cid.value &&
+            PlPlayerController.playOwner?.tag == heroTag,
       );
     }
     return null;
@@ -1158,7 +1191,7 @@ class VideoDetailController extends GetxController
           _setVideoHeight();
           currentDecodeFormats = VideoDecodeFormatType.AVC;
           currentVideoQa.value = videoQuality;
-          await initPlayerIfNeeded(autoFullScreenFlag);
+          await initPlayerIfNeeded(autoFullScreenFlag, reload: fromReset);
           return;
         } else {
           SmartDialog.showToast('视频资源不存在');
@@ -1213,7 +1246,7 @@ class VideoDetailController extends GetxController
       }
       audioUrl = audios.firstOrNull;
       _backupLines = VideoUtils.backupPlaybackLines(videos, audios);
-      await initPlayerIfNeeded(autoFullScreenFlag);
+      await initPlayerIfNeeded(autoFullScreenFlag, reload: fromReset);
       if (!isClosed &&
           generation == _videoUrlGeneration &&
           qualityForOpen == null) {
@@ -1254,9 +1287,11 @@ class VideoDetailController extends GetxController
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: plPlayerController.darkVideoPage
-            ? Theme(data: ThemeUtils.darkTheme, child: child)
-            : child,
+        useSharedSurface: true,
+        panelTheme: plPlayerController.darkVideoPage
+            ? ThemeUtils.darkTheme
+            : null,
+        child: child,
       );
     } else {
       childKey.currentState?.showBottomSheet(
@@ -1725,9 +1760,11 @@ class VideoDetailController extends GetxController
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: plPlayerController.darkVideoPage
-            ? Theme(data: ThemeUtils.darkTheme, child: child)
-            : child,
+        useSharedSurface: true,
+        panelTheme: plPlayerController.darkVideoPage
+            ? ThemeUtils.darkTheme
+            : null,
+        child: child,
       );
     } else {
       childKey.currentState?.showBottomSheet(

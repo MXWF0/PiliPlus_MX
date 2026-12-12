@@ -72,6 +72,7 @@ class _ViewPointsPageState extends State<ViewPointsPage>
   @override
   Widget buildPage() {
     return SimpleScaffold(
+      backgroundColor: Colors.transparent,
       appBar: Container(
         height: 45,
         decoration: BoxDecoration(

@@ -123,6 +123,20 @@ List<SettingsModel> get extraSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '去个性化搜索',
+    subtitle: '使用未登录会话获取搜索建议和结果，应用账号继续保持登录',
+    leading: Icon(Icons.person_off_outlined),
+    setKey: SettingBoxKey.anonymousSearch,
+    defaultVal: false,
+  ),
+  if (Platform.isAndroid)
+    NormalModel(
+      title: '打开受支持的链接',
+      subtitle: '在 Android 系统中选择由 PiliPlus 打开的 B 站域名',
+      leading: const Icon(Icons.link),
+      onTap: (_, _) => AndroidHelper.openLinkVerifySettings(),
+    ),
+  const SwitchModel(
     title: '记录搜索历史',
     leading: Icon(Icons.history),
     setKey: SettingBoxKey.recordSearchHistory,

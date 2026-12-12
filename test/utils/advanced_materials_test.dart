@@ -59,6 +59,53 @@ void main() {
     }
   });
 
+  testWidgets('a protected toolbar keeps contrast over chat history at rest', (
+    tester,
+  ) async {
+    final progress = ValueNotifier(0.0);
+    addTearDown(progress.dispose);
+    await tester.runAsync(
+      () => GStorage.setting.put(SettingBoxKey.advancedMaterials, true),
+    );
+    for (final brightness in Brightness.values) {
+      final theme = testTheme(brightness);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(brightness),
+          theme: theme,
+          home: Center(
+            child: SizedBox(
+              width: 320,
+              height: 112,
+              child: MxProgressiveBlurBackdrop(
+                progressListenable: progress,
+                forceVisible: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      final stack = tester.widget<MxContinuousBlurStack>(
+        find.byType(MxContinuousBlurStack),
+      );
+      final gradient =
+          ((stack.overlay as DecoratedBox).decoration as BoxDecoration)
+                  .gradient!
+              as LinearGradient;
+      expect(gradient.stops, [0, .75, 1]);
+      expect(gradient.colors.last.a, 0);
+      for (final background in [Colors.white, Colors.black]) {
+        expect(
+          contrast(
+            theme.colorScheme.onSurface,
+            Color.alphaBlend(gradient.colors[1], background),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    }
+  });
+
   test('G2 corners stay inside their bounds and Sheet only rounds the top', () {
     const rect = Rect.fromLTWH(0, 0, 200, 100);
     final dialog = const G2ShapeBorder(radius: 24).getOuterPath(rect);
@@ -100,8 +147,11 @@ void main() {
     final animation = AnimationController(vsync: tester, value: 1);
     addTearDown(animation.dispose);
 
-    Widget app({required bool opaqueContent}) => MaterialApp(
-      theme: testTheme(Brightness.light),
+    Widget app({
+      required bool opaqueContent,
+      Brightness brightness = Brightness.light,
+    }) => MaterialApp(
+      theme: testTheme(brightness),
       home: Scaffold(
         body: BottomSheet_(
           animationController: animation,
@@ -123,6 +173,19 @@ void main() {
       ),
     );
     expect(surface.clipBehavior, Clip.antiAlias);
+
+    await tester.pumpWidget(
+      app(opaqueContent: false, brightness: Brightness.dark),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    final darkSurface = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(BottomSheet_),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(darkSurface.color!.a, greaterThanOrEqualTo(.67));
   });
 
   testWidgets('floating filter only blurs when it actually overlaps the list', (
@@ -188,10 +251,14 @@ void main() {
     expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
   });
 
-  for (final readableBackdrop in [false, true]) {
+  for (final (readableBackdrop, brightness) in [
+    (false, Brightness.dark),
+    (true, Brightness.dark),
+    (true, Brightness.light),
+  ]) {
     testWidgets(
       'list passes under the toolbar without moving its filter target '
-      '(readable backdrop: $readableBackdrop)',
+      '(readable backdrop: $readableBackdrop, $brightness)',
       (
         tester,
       ) async {
@@ -203,7 +270,7 @@ void main() {
         var filterTaps = 0;
         var toolbarTaps = 0;
         Widget app() => MaterialApp(
-          theme: testTheme(Brightness.dark),
+          theme: testTheme(brightness),
           home: Scaffold(
             body: DefaultTabController(
               length: 1,
@@ -227,7 +294,7 @@ void main() {
                       slivers: [
                         SliverFloatingHeaderWidget(
                           glassOnOverlap: true,
-                          backgroundColor: Colors.black,
+                          backgroundColor: ColorScheme.of(context).surface,
                           child: SizedBox(
                             height: 44,
                             child: TextButton(
@@ -288,14 +355,24 @@ void main() {
         );
         drag.end(DragEndDetails(primaryVelocity: 0));
         await tester.pumpAndSettle();
+        final hasFilterFeather =
+            readableBackdrop && brightness == Brightness.light;
         expect(
           find.byType(BackdropFilter),
-          findsNWidgets(blurCount),
+          findsNWidgets(blurCount + (hasFilterFeather ? 1 : 0)),
         );
         if (readableBackdrop) {
           expect(detachedHeight, 124);
-          expect(tester.getSize(find.byType(BackdropFilter)).height, 96);
-          expect(tester.layers.whereType<BackdropFilterLayer>(), hasLength(2));
+          expect(tester.getSize(find.byType(BackdropFilter).first).height, 96);
+          expect(
+            tester.layers.whereType<BackdropFilterLayer>(),
+            hasLength(hasFilterFeather ? 3 : 2),
+          );
+        }
+        if (hasFilterFeather) {
+          final feather = find.byType(BackdropFilter).last;
+          expect(tester.getTopLeft(feather).dy, 140);
+          expect(tester.getSize(feather).height, 28);
         }
         expect(tester.getTopLeft(find.text('筛选')).dy, greaterThan(96));
         await tester.tap(find.text('筛选'));

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
+import 'package:PiliPlus/mx/design/mx_notice_entrance.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,7 +59,7 @@ class HttpError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final child = Column(
+    final content = Column(
       mainAxisSize: .min,
       mainAxisAlignment: .center,
       crossAxisAlignment: .center,
@@ -94,6 +95,7 @@ class HttpError extends StatelessWidget {
       ],
     );
 
+    final child = MxNoticeEntrance(child: content);
     return isSliver
         ? SliverToBoxAdapter(child: child)
         : SizedBox(width: double.infinity, child: child);

@@ -1,9 +1,10 @@
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/msg/im_user_infos/datum.dart';
 import 'package:PiliPlus/models_new/msg/msg_dnd/uid_setting.dart';
 import 'package:PiliPlus/models_new/msg/session_ss/data.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/pages/whisper_link_setting/controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -38,53 +39,54 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final divider = Divider(
-      height: 12,
-      thickness: 12,
-      color: theme.colorScheme.outline.withValues(alpha: 0.1),
-    );
-    final divider2 = Divider(
       height: 1,
       indent: 16,
       color: theme.colorScheme.outline.withValues(alpha: 0.1),
     );
-    return SimpleScaffold(
-      appBar: AppBar(title: const Text('聊天设置')),
+    return MxProgressiveScaffold(
+      title: const Text('聊天设置'),
       body: ListView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+        padding: EdgeInsets.fromLTRB(
+          WeekoStyle.pageInset,
+          MxProgressiveScaffold.topInsetOf(context) + 8,
+          WeekoStyle.pageInset,
+          MediaQuery.viewPaddingOf(context).bottom + 24,
         ),
         children: [
-          divider,
           Obx(
-            () => _buildUserInfo(theme, divider, _controller.userState.value),
+            () => _buildUserInfo(theme, _controller.userState.value),
           ),
-          Obx(
-            () => _buildSessionSs(
-              theme,
-              divider,
-              divider2,
-              _controller.sessionSs.value,
+          const SizedBox(height: 12),
+          WeekoCard(
+            child: Column(
+              children: [
+                Obx(
+                  () => _buildSessionSs(
+                    theme,
+                    divider,
+                    _controller.sessionSs.value,
+                  ),
+                ),
+                Obx(() {
+                  if (_controller.sessionSs.value case Success(
+                    :final response,
+                  )) {
+                    return _buildBlockItem(response.followStatus == 128);
+                  }
+                  return const SizedBox.shrink();
+                }),
+                divider,
+                ListTile(
+                  onTap: _controller.report,
+                  title: const Text('举报'),
+                  trailing: Icon(
+                    Icons.keyboard_arrow_right,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          Obx(
-            () {
-              if (_controller.sessionSs.value case Success(:final response)) {
-                return _buildBlockItem(response.followStatus == 128);
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-          divider2,
-          ListTile(
-            dense: true,
-            onTap: _controller.report,
-            title: const Text('举报', style: TextStyle(fontSize: 14)),
-            trailing: Icon(
-              Icons.keyboard_arrow_right,
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          divider,
         ],
       ),
     );
@@ -108,61 +110,55 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
 
   Widget _buildUserInfo(
     ThemeData theme,
-    Widget divider,
     LoadingState<List<ImUserInfosData>?> loadingState,
   ) {
     return switch (loadingState) {
       Loading() => const SizedBox.shrink(),
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Builder(
-                    builder: (context) {
-                      final ImUserInfosData item = response.first;
-                      return ListTile(
-                        onTap: () => Get.toNamed('/member?mid=${item.mid}'),
-                        leading: PendantAvatar(
-                          item.face,
-                          size: 42,
-                          badgeSize: 14,
-                          vipStatus: item.vip?.status,
-                          pendantImage: item.pendant?.image,
-                          officialType: item.official?.type,
+            ? WeekoCard(
+                child: Builder(
+                  builder: (context) {
+                    final ImUserInfosData item = response.first;
+                    return ListTile(
+                      onTap: () => Get.toNamed('/member?mid=${item.mid}'),
+                      leading: PendantAvatar(
+                        item.face,
+                        size: 42,
+                        badgeSize: 14,
+                        vipStatus: item.vip?.status,
+                        pendantImage: item.pendant?.image,
+                        officialType: item.official?.type,
+                      ),
+                      title: Text(
+                        item.name!,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color:
+                              item.vip?.status != null &&
+                                  item.vip!.status > 0 &&
+                                  item.vip?.type == 2
+                              ? theme.colorScheme.vipColor
+                              : null,
                         ),
-                        title: Text(
-                          item.name!,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color:
-                                item.vip?.status != null &&
-                                    item.vip!.status > 0 &&
-                                    item.vip?.type == 2
-                                ? theme.colorScheme.vipColor
-                                : null,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'UID: ${item.mid}${item.sign?.isNotEmpty == true ? '\n${item.sign}' : ''}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: theme.colorScheme.outline,
-                          ),
-                        ),
-                        trailing: Icon(
-                          size: 22,
-                          Icons.keyboard_arrow_right,
+                      ),
+                      subtitle: Text(
+                        'UID: ${item.mid}${item.sign?.isNotEmpty == true ? '\n${item.sign}' : ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
                           color: theme.colorScheme.outline,
                         ),
-                      );
-                    },
-                  ),
-                  divider,
-                ],
+                      ),
+                      trailing: Icon(
+                        size: 22,
+                        Icons.keyboard_arrow_right,
+                        color: theme.colorScheme.outline,
+                      ),
+                    );
+                  },
+                ),
               )
             : const SizedBox.shrink(),
       Error(:final errMsg) => _errWidget(errMsg, _controller.getUserInfo),
@@ -172,7 +168,6 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
   Widget _buildSessionSs(
     ThemeData theme,
     Widget divider,
-    Widget divider2,
     LoadingState<SessionSsData> loadingState,
   ) {
     return switch (loadingState) {
@@ -187,7 +182,7 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (response.showPushSetting == 1)
+              if (response.showPushSetting == 1) ...[
                 ListTile(
                   dense: true,
                   onTap: () => _controller.setPush(response.pushSetting == 0),
@@ -206,7 +201,8 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                     ),
                   ),
                 ),
-              divider2,
+                divider,
+              ],
               Obx(
                 () => ListTile(
                   dense: true,
@@ -222,7 +218,7 @@ class _WhisperLinkSettingPageState extends State<WhisperLinkSettingPage> {
                   ),
                 ),
               ),
-              divider2,
+              divider,
               Obx(() => _buildMuteItem(_controller.msgDnd.value)),
               divider,
             ],

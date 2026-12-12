@@ -1,8 +1,7 @@
-import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/follow.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/member/tags.dart';
+import 'package:PiliPlus/mx/design/mx_order_list.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -18,8 +17,7 @@ class FollowTagSortPage extends StatefulWidget {
   State<FollowTagSortPage> createState() => _FollowTagSortPageState();
 }
 
-class _FollowTagSortPageState extends State<FollowTagSortPage>
-    with ReorderMixin {
+class _FollowTagSortPageState extends State<FollowTagSortPage> {
   final List<MemberTagItemModel> _defTags = <MemberTagItemModel>[];
   final List<MemberTagItemModel> _customTags = <MemberTagItemModel>[];
 
@@ -37,80 +35,56 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: const Text('关注分组排序'),
-        actions: _customTags.isNotEmpty
-            ? [
-                TextButton(
-                  onPressed: () async {
-                    final res = await FollowHttp.sortFollowTag(
-                      tagids: _customTags.map((e) => e.tagid).join(','),
-                    );
-                    if (res.isSuccess) {
-                      SmartDialog.showToast('排序完成');
-                      final tabs = _defTags + _customTags;
-                      widget.controller
-                        ..tabs.value = tabs
-                        ..onInitTab()
-                        ..followState.value = Success(tabs.hashCode);
-                      if (mounted) {
-                        Get.back();
-                      }
-                    } else {
-                      res.toast();
-                    }
-                  },
-                  child: const Text('完成'),
-                ),
-                const SizedBox(width: 16),
-              ]
-            : null,
+    final fixedCount = _defTags.length;
+    return MxOrderPage(
+      title: '关注分组排序',
+      onSave: _customTags.isNotEmpty ? _save : null,
+      actionLabel: '完成',
+      body: (padding) => MxOrderList(
+        firstMovableIndex: fixedCount,
+        padding: padding,
+        header: _customTags.length > 1
+            ? const MxOrderHint(detail: '默认分组固定在列表顶部')
+            : const Padding(
+                padding: EdgeInsets.fromLTRB(8, 4, 8, 12),
+                child: Text('有两个或更多自定义分组时可以调整顺序'),
+              ),
+        itemCount: fixedCount + _customTags.length,
+        onReorderItem: (oldIndex, newIndex) => setState(() {
+          _customTags.insert(
+            newIndex - fixedCount,
+            _customTags.removeAt(oldIndex - fixedCount),
+          );
+        }),
+        itemBuilder: (context, index) {
+          final item = index < fixedCount
+              ? _defTags[index]
+              : _customTags[index - fixedCount];
+          return ListTile(
+            key: ValueKey(item.tagid),
+            leading: const Icon(Icons.group_outlined),
+            title: Text('${item.name} (${item.count})'),
+            subtitle: item.tip?.isNotEmpty == true ? Text(item.tip!) : null,
+          );
+        },
       ),
-      body: _buildBody,
     );
   }
 
-  void onReorderItem(int oldIndex, int newIndex) {
-    _customTags.insert(newIndex, _customTags.removeAt(oldIndex));
-    setState(() {});
-  }
-
-  Widget get _buildBody {
-    return ReorderableListView.builder(
-      onReorderItem: onReorderItem,
-      proxyDecorator: proxyDecorator,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-      ),
-      header: Column(
-        children: _defTags.map((e) => _buildItem(e, enabled: false)).toList(),
-      ),
-      itemCount: _customTags.length,
-      itemBuilder: (context, index) {
-        return _buildItem(_customTags[index]);
-      },
+  Future<void> _save() async {
+    final res = await FollowHttp.sortFollowTag(
+      tagids: _customTags.map((e) => e.tagid).join(','),
     );
-  }
-
-  Widget _buildItem(
-    MemberTagItemModel item, {
-    bool enabled = true,
-  }) {
-    return ListTile(
-      textColor: enabled ? null : scheme.outline,
-      key: ValueKey(item.tagid),
-      leading: enabled
-          ? const Icon(Icons.group_outlined)
-          : Icon(
-              size: 23,
-              Icons.lock_outline,
-              color: scheme.outline,
-            ),
-      minLeadingWidth: 0,
-      title: Text('${item.name} (${item.count})'),
-      subtitle: item.tip?.isNotEmpty == true ? Text(item.tip!) : null,
-    );
+    if (res.isSuccess) {
+      SmartDialog.showToast('排序完成');
+      final tabs = _defTags + _customTags;
+      widget.controller
+        ..tabs.value = tabs
+        ..onInitTab()
+        ..followState.value = Success(tabs.hashCode);
+      if (mounted) Get.back();
+    } else {
+      res.toast();
+    }
   }
 }

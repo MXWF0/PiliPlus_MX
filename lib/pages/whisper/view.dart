@@ -65,7 +65,8 @@ class _WhisperPageState extends State<WhisperPage> {
                 if (threeDotItems != null && threeDotItems.isNotEmpty)
                   Builder(
                     builder: (btnContext) => MxIslandAction(
-                      tooltip: MaterialLocalizations.of(btnContext).showMenuTooltip,
+                      tooltip: MaterialLocalizations.of(btnContext)
+                          .showMenuTooltip,
                       icon: const Icon(Icons.more_vert),
                       onPressed: () {
                         showMxPopoverMenu<int>(
@@ -103,7 +104,7 @@ class _WhisperPageState extends State<WhisperPage> {
                 top: MxProgressiveScaffold.topInsetOf(context),
               ),
             ),
-            _buildTopItems(theme, padding),
+            _buildTopItems(padding),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
@@ -160,7 +161,7 @@ class _WhisperPageState extends State<WhisperPage> {
     }
   }
 
-  Widget _buildTopItems(ThemeData theme, EdgeInsets padding) {
+  Widget _buildTopItems(EdgeInsets padding) {
     return SliverPadding(
       padding: EdgeInsets.only(left: padding.left, right: padding.right),
       sliver: SliverToBoxAdapter(
@@ -168,54 +169,55 @@ class _WhisperPageState extends State<WhisperPage> {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: List.generate(_controller.msgFeedTopItems.length, (index) {
             final item = _controller.msgFeedTopItems[index];
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Obx(
-                      () {
-                        final count = _controller.unreadCounts[index];
-                        return Badge(
-                          isLabelVisible: count > 0,
-                          label: Text(" $count "),
-                          alignment: Alignment.topRight,
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              shape: .circle,
-                              color: theme.colorScheme.onInverseSurface,
+            return Expanded(
+              child: InkWell(
+                borderRadius: const BorderRadius.all(Radius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Obx(
+                        () {
+                          final count = _controller.unreadCounts[index];
+                          return Badge(
+                            isLabelVisible: count > 0,
+                            label: Text(" $count "),
+                            alignment: Alignment.topRight,
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: MxIslandSurface(
+                                shape: const CircleBorder(),
+                                child: Icon(
+                                  item.icon,
+                                  size: 20,
+                                  color: ColorScheme.of(context).onSurface,
+                                ),
+                              ),
                             ),
-                            child: Icon(
-                              item.icon,
-                              size: 20,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.name,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.name,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
+                onTap: () {
+                  if (!item.enabled) {
+                    SmartDialog.showToast('已禁用');
+                    return;
+                  }
+                  _controller.unreadCounts[index] = 0;
+                  Get.toNamed(item.route);
+                },
               ),
-              onTap: () {
-                if (!item.enabled) {
-                  SmartDialog.showToast('已禁用');
-                  return;
-                }
-                _controller.unreadCounts[index] = 0;
-                Get.toNamed(item.route);
-              },
             );
           }),
         ),

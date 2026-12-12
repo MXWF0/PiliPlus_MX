@@ -1,7 +1,8 @@
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/mx/mine/collection_cover.dart';
-import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart'
-    show onPushLater;
+import 'package:PiliPlus/mx/player/watch_later_playback.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,10 +10,12 @@ class MineLaterItem extends StatefulWidget {
   const MineLaterItem({
     super.key,
     required this.item,
+    required this.playlistCount,
     required this.onPop,
   });
 
   final LaterItemModel item;
+  final int? playlistCount;
   final VoidCallback onPop;
 
   @override
@@ -28,8 +31,14 @@ class _MineLaterItemState extends State<MineLaterItem> {
     _opening = true;
     final item = widget.item;
     try {
-      await onPushLater(
+      await openWatchLaterVideo(
         item,
+        arguments: watchLaterPlaybackArguments(
+          playAll: Pref.enablePlayAll,
+          mid: Accounts.main.mid,
+          count: widget.playlistCount,
+          aid: item.aid,
+        ),
         coverTransition: item.cid == null
             ? null
             : _cover.videoMotion(context, item.pic, item.dimension),

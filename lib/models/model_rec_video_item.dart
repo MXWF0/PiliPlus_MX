@@ -5,6 +5,8 @@ abstract class BaseRcmdVideoItemModel extends BaseVideoItemModel {
   String? goto;
   String? uri;
   String? rcmdReason;
+  String? recommendationZone;
+  bool isPortrait = false;
 
   // app推荐专属
   int? param;
@@ -24,7 +26,10 @@ class RcmdVideoItemModel extends BaseRcmdVideoItemModel {
     pubdate = json["pubdate"];
     owner = Owner.fromJson(json["owner"]);
     stat = Stat.fromJson(json["stat"]);
-    isFollowed = json["is_followed"] == 1;
+    isFollowed = switch (json["is_followed"]) {
+      1 || true => true,
+      _ => false,
+    };
     // rcmdReason = json["rcmd_reason"] != null
     //     ? RcmdReason.fromJson(json["rcmd_reason"])
     //     : RcmdReason(content: '');

@@ -10,11 +10,11 @@ import 'package:PiliPlus/models/dynamics/up.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/mx/design/mx_tab_backdrop.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/up_panel.dart';
 import 'package:PiliPlus/pages/dynamics_create/view.dart';
-import 'package:PiliPlus/pages/dynamics_tab/controller.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -35,6 +35,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   UpPanelPosition get upPanelPosition => _dynamicsController.upPanelPosition;
   late final MainController _mainController = Get.find<MainController>();
   final ValueNotifier<double> _headerProgress = ValueNotifier(0.0);
+  late final _tabs = _dynamicsController.tabController;
+  late final _tabAnimation = _tabs.animation!;
   final Map<int, double> _tabProgress = {};
   double _upPanelProgress = 0.0;
   bool _headerUpdatePending = false;
@@ -45,7 +47,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   void initState() {
     super.initState();
-    _dynamicsController.tabController.addListener(_syncHeaderProgress);
+    _tabs.addListener(_updateHeaderProgress);
+    _tabAnimation.addListener(_updateHeaderProgress);
   }
 
   void _updateHeaderProgress() {
@@ -60,31 +63,19 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       }
       return;
     }
-    final currentTab =
-        _tabProgress[_dynamicsController.tabController.index] ?? 0.0;
+    final currentTab = tabBackdropProgress(
+      _tabs,
+      (index) => _tabProgress[index] ?? 0.0,
+    );
     final isFixedSide =
         upPanelPosition == UpPanelPosition.leftFixed ||
         upPanelPosition == UpPanelPosition.rightFixed;
-    final next =
-        isFixedSide ? math.max(currentTab, _upPanelProgress) : currentTab;
+    final next = isFixedSide
+        ? math.max(currentTab, _upPanelProgress)
+        : currentTab;
     if ((_headerProgress.value - next).abs() > 0.002) {
       _headerProgress.value = next;
     }
-  }
-
-  void _syncHeaderProgress() {
-    final index = _dynamicsController.tabController.index;
-    try {
-      final sc = Get.find<DynamicsTabController>(
-        tag: DynamicsTabType.values[index].name,
-      ).scrollController;
-      _tabProgress[index] = sc.hasClients
-          ? (sc.offset / 32.0).clamp(0.0, 1.0)
-          : 0.0;
-    } catch (_) {
-      _tabProgress[index] = 0.0;
-    }
-    _updateHeaderProgress();
   }
 
   bool _onTabScroll(int index, ScrollMetrics metrics, int depth) {
@@ -92,9 +83,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       final next = (metrics.pixels / 32.0).clamp(0.0, 1.0);
       if (((_tabProgress[index] ?? 0.0) - next).abs() > 0.002) {
         _tabProgress[index] = next;
-        if (index == _dynamicsController.tabController.index) {
-          _updateHeaderProgress();
-        }
+        _updateHeaderProgress();
       }
     }
     return false;
@@ -102,7 +91,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
 
   @override
   void dispose() {
-    _dynamicsController.tabController.removeListener(_syncHeaderProgress);
+    _tabAnimation.removeListener(_updateHeaderProgress);
+    _tabs.removeListener(_updateHeaderProgress);
     _headerProgress.dispose();
     super.dispose();
   }
@@ -131,9 +121,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
 
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
       Padding(
-        padding: isRight
-            ? const .only(right: 16)
-            : const .only(left: 16),
+        padding: isRight ? const .only(right: 16) : const .only(left: 16),
         child: MxCircleIsland(
           size: 36,
           tooltip: '发布动态',
@@ -330,7 +318,9 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                             .map((e) => Tab(text: e.label))
                             .toList(),
                         onTap: (index) {
-                          if (!_dynamicsController.tabController.indexIsChanging) {
+                          if (!_dynamicsController
+                              .tabController
+                              .indexIsChanging) {
                             _dynamicsController.animateToTop();
                           }
                         },

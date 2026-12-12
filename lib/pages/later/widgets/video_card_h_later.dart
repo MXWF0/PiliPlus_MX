@@ -1,16 +1,12 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
-import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
-import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
 import 'package:PiliPlus/pages/later/controller.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 视频卡片 - 水平布局
@@ -20,12 +16,12 @@ class VideoCardHLater extends StatelessWidget {
     required this.ctr,
     required this.index,
     required this.videoItem,
-    required this.onViewLater,
+    required this.onOpen,
   });
   final int index;
   final BaseLaterController ctr;
   final LaterItemModel videoItem;
-  final ValueChanged<int> onViewLater;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -43,9 +39,7 @@ class VideoCardHLater extends StatelessWidget {
       child: InkWell(
         onLongPress: onLongPress,
         onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-        onTap: enableMultiSelect
-            ? () => ctr.onSelect(videoItem)
-            : () => onPushLater(videoItem, onViewLater: onViewLater),
+        onTap: enableMultiSelect ? () => ctr.onSelect(videoItem) : onOpen,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Style.safeSpace,
@@ -178,49 +172,5 @@ class VideoCardHLater extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-Future<void> onPushLater(
-  LaterItemModel item, {
-  ValueChanged<int>? onViewLater,
-  CoverTransitionData? coverTransition,
-}) async {
-  if (item.isPugv ?? false) {
-    await PageUtils.viewPugv(seasonId: item.aid);
-    return;
-  }
-  if (item.isPgc ?? false) {
-    if (item.bangumi?.epId != null) {
-      await PageUtils.viewPgc(epId: item.bangumi!.epId, viewLater: true);
-    } else if (item.redirectUrl?.isNotEmpty == true) {
-      await PageUtils.pushPgcFromUri(item.redirectUrl!, viewLater: true);
-    }
-    return;
-  }
-  try {
-    final cid =
-        item.cid ??
-        await SearchHttp.ab2c(
-          aid: item.aid,
-          bvid: item.bvid,
-        );
-    if (cid != null) {
-      if (onViewLater != null) {
-        onViewLater(cid);
-      } else {
-        await PageUtils.toVideoPage(
-          bvid: item.bvid,
-          cid: cid,
-          cover: item.pic,
-          title: item.title,
-          dimension: item.dimension,
-          coverTransition: coverTransition,
-          extraArguments: const {'viewLater': true},
-        );
-      }
-    }
-  } catch (err) {
-    SmartDialog.showToast(err.toString());
   }
 }

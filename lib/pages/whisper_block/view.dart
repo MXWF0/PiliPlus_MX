@@ -1,11 +1,11 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show KeywordBlockingItem;
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/whisper_block/controller.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
@@ -28,9 +28,14 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return SimpleScaffold(
-      appBar: AppBar(title: const Text('消息屏蔽词')),
-      body: Obx(() => _buildBody(theme, _controller.loadingState.value)),
+    return MxProgressiveScaffold(
+      title: const Text('消息屏蔽词'),
+      body: Padding(
+        padding: EdgeInsets.only(
+          top: MxProgressiveScaffold.topInsetOf(context),
+        ),
+        child: Obx(() => _buildBody(theme, _controller.loadingState.value)),
+      ),
     );
   }
 

@@ -1,8 +1,7 @@
-import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_detail/media.dart';
+import 'package:PiliPlus/mx/design/mx_order_list.dart';
 import 'package:PiliPlus/pages/fav_detail/controller.dart';
 import 'package:PiliPlus/pages/fav_detail/widget/fav_video_card.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
@@ -19,7 +18,7 @@ class FavSortPage extends StatefulWidget {
   State<FavSortPage> createState() => _FavSortPageState();
 }
 
-class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
+class _FavSortPageState extends State<FavSortPage> {
   FavDetailController get _favDetailController => widget.favDetailController;
 
   late List<FavDetailItemModel> sortList = List<FavDetailItemModel>.from(
@@ -47,38 +46,33 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Text('排序: ${_favDetailController.folderInfo.value.title}'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              if (sort.isEmpty) {
-                Get.back();
-                return;
-              }
-              FavHttp.sortFav(
-                mediaId: _favDetailController.mediaId,
-                sort: sort.join(','),
-              ).then((res) {
-                if (res.isSuccess) {
-                  SmartDialog.showToast('排序完成');
-                  _favDetailController.loadingState.value = Success(sortList);
-                  if (mounted) {
-                    Get.back();
-                  }
-                } else {
-                  res.toast();
-                }
-              });
-            },
-            child: const Text('完成'),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+    return MxOrderPage(
+      title: '收藏内容排序',
+      onSave: _save,
+      actionLabel: '完成',
       body: _buildBody,
     );
+  }
+
+  void _save() {
+    if (sort.isEmpty) {
+      Get.back();
+      return;
+    }
+    FavHttp.sortFav(
+      mediaId: _favDetailController.mediaId,
+      sort: sort.join(','),
+    ).then((res) {
+      if (res.isSuccess) {
+        SmartDialog.showToast('排序完成');
+        _favDetailController.loadingState.value = Success(sortList);
+        if (mounted) {
+          Get.back();
+        }
+      } else {
+        res.toast();
+      }
+    });
   }
 
   void onReorderItem(int oldIndex, int newIndex) {
@@ -95,14 +89,12 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
     setState(() {});
   }
 
-  Widget get _buildBody {
-    final child = ReorderableListView.builder(
+  Widget _buildBody(EdgeInsets padding) {
+    final child = MxOrderList(
       onReorderItem: onReorderItem,
-      proxyDecorator: proxyDecorator,
+      padding: padding,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding:
-          MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
-          const EdgeInsets.only(bottom: 100),
+      header: MxOrderHint(detail: _favDetailController.folderInfo.value.title),
       itemCount: sortList.length,
       itemBuilder: (context, index) {
         final item = sortList[index];

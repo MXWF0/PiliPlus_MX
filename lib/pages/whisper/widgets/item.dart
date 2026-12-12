@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
@@ -11,6 +10,7 @@ import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
 import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/pages/whisper_secondary/view.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -81,50 +81,44 @@ class WhisperSessionItem extends StatelessWidget {
               alpha: theme.isDark ? 0.4 : 0.8,
             )
           : null,
-      onLongPress: () => showDialog(
-        context: context,
-        builder: (_) => SimpleDialog(
-          clipBehavior: .hardEdge,
-          contentPadding: const .symmetric(vertical: 12),
-          children: [
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                onSetTop(item.isPinned, item.id);
-              },
-              child: Text(item.isPinned ? '移除置顶' : '置顶'),
-            ),
-            if (item.id.privateId.hasTalkerUid()) ...[
-              if (kDebugMode || item.hasUnread())
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    _updateAck(context);
-                  },
-                  child: const Text('标为已读'),
-                ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  onSetMute(item.isMuted, item.id.privateId.talkerUid);
-                },
-                child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
+      onLongPress: () => showWeekoActionSheet<void>(
+        context,
+        groups: [
+          WeekoActionGroup(
+            items: [
+              WeekoActionItem(
+                title: item.isPinned ? '移除置顶' : '置顶',
+                leading: const Icon(Icons.push_pin_outlined),
+                onTap: () => onSetTop(item.isPinned, item.id),
               ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  showConfirmDialog(
+              if (item.id.privateId.hasTalkerUid()) ...[
+                if (kDebugMode || item.hasUnread())
+                  WeekoActionItem(
+                    title: '标为已读',
+                    leading: const Icon(Icons.done_all),
+                    onTap: () => _updateAck(context),
+                  ),
+                WeekoActionItem(
+                  title: '${item.isMuted ? '关闭' : '开启'}免打扰',
+                  leading: const Icon(Icons.notifications_off_outlined),
+                  onTap: () =>
+                      onSetMute(item.isMuted, item.id.privateId.talkerUid),
+                ),
+                WeekoActionItem(
+                  title: '删除',
+                  leading: const Icon(Icons.delete_outline),
+                  destructive: true,
+                  onTap: () => showConfirmDialog(
                     context: context,
                     title: const Text('确定删除该对话？'),
                     onConfirm: () =>
                         onRemove(item.id.privateId.talkerUid.toInt()),
-                  );
-                },
-                child: const Text('删除'),
-              ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
       ),
       onSecondaryTapUp: PlatformUtils.isDesktop
           ? (details) => showMenu(

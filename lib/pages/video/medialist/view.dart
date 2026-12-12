@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 class MediaListPanel extends CommonSlidePage {
   const MediaListPanel({
     super.key,
+    super.enableSlide,
     required this.mediaList,
     required this.onChangeEpisode,
     this.panelTitle,
@@ -32,6 +33,8 @@ class MediaListPanel extends CommonSlidePage {
     required this.desc,
     required this.onReverse,
     required this.loadPrevious,
+    this.scrollController,
+    this.initialLoad,
     this.onDelete,
   });
 
@@ -39,11 +42,13 @@ class MediaListPanel extends CommonSlidePage {
   final ValueChanged<BaseEpisodeItem> onChangeEpisode;
   final String? panelTitle;
   final String bvid;
-  final VoidCallback loadMoreMedia;
+  final Future<void> Function() loadMoreMedia;
   final int? count;
   final bool desc;
   final VoidCallback onReverse;
   final RefreshCallback? loadPrevious;
+  final ScrollController? scrollController;
+  final Future<void>? initialLoad;
   final void Function(MediaListItemModel item, int index)? onDelete;
 
   @override
@@ -53,11 +58,16 @@ class MediaListPanel extends CommonSlidePage {
 class _MediaListPanelState extends State<MediaListPanel>
     with SingleTickerProviderStateMixin, CommonSlideMixin, ScrollOffsetMixin {
   @override
-  final scrollController = ScrollController();
+  late final scrollController = widget.scrollController ?? ScrollController();
+  late Future<void>? _load = widget.initialLoad;
   @override
   late final int itemIndex;
   @override
   int get itemCount => widget.mediaList.length;
+  @override
+  double get itemBottomPadding => widget.scrollController != null
+      ? 16
+      : MediaQuery.viewPaddingOf(context).bottom + 100;
 
   @override
   void initState() {
@@ -68,64 +78,63 @@ class _MediaListPanelState extends State<MediaListPanel>
       widget.mediaList.indexWhere((item) => item.bvid == bvid),
     );
     if (itemIndex > 0) {
-      WidgetsBinding.instance.addPostFrameCallback(jumpToCurrent);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) jumpToCurrent();
+      });
     }
   }
 
   @override
   void dispose() {
-    scrollController.dispose();
+    if (widget.scrollController == null) scrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          Container(
-            height: 45,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                ),
+    return Column(
+      children: [
+        Container(
+          height: 45,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.1),
               ),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    widget.panelTitle ?? '稍后再看',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ),
-                iconButton(
-                  iconSize: 20,
-                  tooltip: widget.desc ? '顺序播放' : '倒序播放',
-                  icon: widget.desc
-                      ? const Icon(MdiIcons.sortAscending)
-                      : const Icon(MdiIcons.sortDescending),
-                  onPressed: () {
-                    Get.back();
-                    widget.onReverse();
-                  },
-                ),
-                iconButton(
-                  iconSize: 20,
-                  tooltip: '关闭',
-                  icon: const Icon(Icons.close),
-                  onPressed: Get.back,
-                ),
-                const SizedBox(width: 14),
-              ],
-            ),
           ),
-          Expanded(child: enableSlide ? slideList() : buildList()),
-        ],
-      ),
+          child: Row(
+            children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  widget.panelTitle ?? '稍后再看',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+              iconButton(
+                iconSize: 20,
+                tooltip: widget.desc ? '顺序播放' : '倒序播放',
+                icon: widget.desc
+                    ? const Icon(MdiIcons.sortAscending)
+                    : const Icon(MdiIcons.sortDescending),
+                onPressed: () {
+                  Get.back();
+                  widget.onReverse();
+                },
+              ),
+              iconButton(
+                iconSize: 20,
+                tooltip: '关闭',
+                icon: const Icon(Icons.close),
+                onPressed: Get.back,
+              ),
+              const SizedBox(width: 14),
+            ],
+          ),
+        ),
+        Expanded(child: enableSlide ? slideList() : buildList()),
+      ],
     );
   }
 
@@ -139,7 +148,14 @@ class _MediaListPanelState extends State<MediaListPanel>
         : _buildList();
   }
 
-  Widget _buildList() {
+  Widget _buildList() => FutureBuilder<void>(
+    future: _load,
+    builder: (context, snapshot) => _buildScrollable(
+      loading: snapshot.connectionState == ConnectionState.waiting,
+    ),
+  );
+
+  Widget _buildScrollable({required bool loading}) {
     final showDelBtn = widget.onDelete != null && widget.mediaList.length > 1;
     return CustomScrollView(
       controller: scrollController,
@@ -148,10 +164,24 @@ class _MediaListPanelState extends State<MediaListPanel>
         SliverPadding(
           padding: EdgeInsets.only(
             top: 7,
-            bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+            bottom: itemBottomPadding,
           ),
-          sliver: Obx(
-            () => SliverFixedExtentList.builder(
+          sliver: Obx(() {
+            if (widget.mediaList.isEmpty) {
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: loading
+                      ? const CircularProgressIndicator()
+                      : TextButton(
+                          onPressed: () =>
+                              setState(() => _load = widget.loadMoreMedia()),
+                          child: const Text('重新加载播放列表'),
+                        ),
+                ),
+              );
+            }
+            return SliverFixedExtentList.builder(
               itemExtent: 112,
               itemCount: widget.mediaList.length,
               itemBuilder: (context, index) {
@@ -164,8 +194,8 @@ class _MediaListPanelState extends State<MediaListPanel>
                 final isCurr = item.bvid == widget.bvid;
                 return _buildItem(index, item, isCurr, showDelBtn);
               },
-            ),
-          ),
+            );
+          }),
         ),
       ],
     );
@@ -177,6 +207,8 @@ class _MediaListPanelState extends State<MediaListPanel>
     bool isCurr,
     bool showDelBtn,
   ) {
+    final colors = theme.colorScheme;
+    final metadataColor = colors.onSurface;
     void onLongPress() => imageSaveDialog(
       title: item.title,
       cover: item.cover,
@@ -264,7 +296,7 @@ class _MediaListPanelState extends State<MediaListPanel>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: theme.colorScheme.outline,
+                                  color: metadataColor,
                                 ),
                               ),
                             ],
@@ -275,7 +307,7 @@ class _MediaListPanelState extends State<MediaListPanel>
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: theme.colorScheme.outline,
+                                color: metadataColor,
                               ),
                             ),
                             if (item.type == 2) ...[
@@ -286,10 +318,12 @@ class _MediaListPanelState extends State<MediaListPanel>
                                   StatWidget(
                                     type: StatType.play,
                                     value: item.cntInfo!.play,
+                                    color: metadataColor,
                                   ),
                                   StatWidget(
                                     type: StatType.danmaku,
                                     value: item.cntInfo!.danmaku,
+                                    color: metadataColor,
                                   ),
                                 ],
                               ),
@@ -317,7 +351,7 @@ class _MediaListPanelState extends State<MediaListPanel>
                         child: Icon(
                           Icons.clear,
                           size: 18,
-                          color: theme.colorScheme.outline,
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ),

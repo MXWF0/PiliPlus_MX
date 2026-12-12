@@ -60,6 +60,7 @@ abstract final class SettingBoxKey {
       minLikeRatioForRecommend = 'minLikeRatioForRecommend',
       exemptFilterForFollowed = 'exemptFilterForFollowed',
       banWordForRecommend = 'banWordForRecommend',
+      personalRecommendationRules = 'personalRecommendationRules',
       applyFilterToRelatedVideos = 'applyFilterToRelatedVideos',
       autoUpdate = 'autoUpdate',
       maxCacheSize = 'maxCacheSize',
@@ -107,12 +108,14 @@ abstract final class SettingBoxKey {
       superResolutionType = 'superResolutionType',
       preInitPlayer = 'preInitPlayer',
       nextEpisodePrefetch = 'nextEpisodePrefetch',
+      watchLaterVideoTouch = 'watchLaterVideoTouch',
       adaptiveVideoRefresh = 'adaptiveVideoRefresh',
       hdrPreset = 'hdrPreset',
       danmakuVariantRules = 'danmakuVariantRules',
       autoLiveCatchUp = 'autoLiveCatchUp',
       mainTabBarView = 'mainTabBarView',
       searchSuggestion = 'searchSuggestion',
+      anonymousSearch = 'anonymousSearch',
       showDecorate = 'showDynDecorate',
       showMedal = 'showMedal',
       enableLivePhoto = 'enableLivePhoto',
@@ -209,6 +212,7 @@ abstract final class SettingBoxKey {
       subtitleSecondaryAbove = 'subtitleSecondaryAbove';
 
   static const fullscreenBottomControls = 'fullscreenBottomControls',
+      fullscreenControlPositions = 'fullscreenControlPositions',
       fullscreenQuickActions = 'fullscreenQuickActions';
 
   static const downloadConcurrency = 'downloadConcurrency',

@@ -40,7 +40,7 @@ class _CommonSettingState extends State<CommonSetting> {
     final safe = MediaQuery.viewPaddingOf(context);
     final type = widget.settingType;
     final showAppBar = widget.showAppBar;
-    final body = MxGroupedSettingList(
+    Widget body = MxGroupedSettingList(
       key: ValueKey(type),
       type: type,
       groups: _groups,
@@ -52,6 +52,14 @@ class _CommonSettingState extends State<CommonSetting> {
         safe.bottom + 24,
       ),
     );
+    if (type == .recommendSetting) {
+      body = Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: body,
+      );
+    }
     if (!showAppBar) {
       return Material(child: body);
     }

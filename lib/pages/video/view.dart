@@ -3,7 +3,6 @@ import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
 
-import 'package:PiliPlus/mx/player/next_episode_prefetch.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -25,6 +24,8 @@ import 'package:PiliPlus/models/common/pgc_episode_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/mx/media/listening_artwork.dart';
+import 'package:PiliPlus/mx/player/next_episode_prefetch.dart';
+import 'package:PiliPlus/mx/player/playlist_notice_bar.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/view.dart';
 import 'package:PiliPlus/pages/episode_panel/view.dart';
@@ -1534,6 +1535,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               child: TextButton(
                 style: const ButtonStyle(
                   padding: WidgetStatePropertyAll(.zero),
+                  backgroundColor: WidgetStatePropertyAll(Colors.transparent),
                 ),
                 onPressed: videoDetailController.showShootDanmakuSheet,
                 child: Text(
@@ -1773,6 +1775,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ],
     );
     return Stack(
+      key: videoDetailController.videoBoundsKey,
       fit: StackFit.expand,
       children: [
         if (!isFullScreen && _coverTransition != null)
@@ -1877,9 +1880,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         SliverToBoxAdapter(
           child: SizedBox(
             height:
-                (videoDetailController.isPlayAll && !isPortrait
-                    ? 80
-                    : Style.safeSpace) +
+                (videoDetailController.isPlayAll ? 78 : Style.safeSpace) +
                 padding.bottom,
           ),
         ),
@@ -1891,37 +1892,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         body: child,
         playlist: Padding(
           padding: .only(left: 12, right: 12, bottom: 12 + padding.bottom),
-          child: Material(
-            type: .transparency,
-            child: InkWell(
-              onTap: () => videoDetailController.showMediaListPanel(context),
-              borderRadius: const .all(.circular(14)),
-              child: Container(
-                height: 54,
-                padding: const .symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withValues(alpha: 0.95),
-                  borderRadius: const .all(.circular(14)),
-                ),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    const Icon(Icons.playlist_play, size: 24),
-                    Expanded(
-                      child: Text(
-                        videoDetailController.watchLaterTitle,
-                        style: TextStyle(
-                          color: colorScheme.onSecondaryContainer,
-                          fontWeight: .bold,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
-                  ],
-                ),
-              ),
-            ),
+          child: PlaylistNoticeBar(
+            title: videoDetailController.watchLaterTitle,
+            onTap: videoDetailController.showMediaListPanel,
           ),
         ),
       );
@@ -2067,7 +2040,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       introController: introController,
     );
     if (isModal) {
-      PageUtils.showVideoBottomSheet(context, child: child);
+      PageUtils.showVideoBottomSheet(
+        context,
+        useSharedSurface: true,
+        panelTheme: theme,
+        child: child,
+      );
     } else {
       videoDetailController.childKey.currentState?.showBottomSheet(
         constraints: const BoxConstraints(),
@@ -2139,9 +2117,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
       PageUtils.showVideoBottomSheet(
         context,
-        child: videoDetailController.plPlayerController.darkVideoPage
-            ? Theme(data: theme, child: child)
-            : child,
+        useSharedSurface: true,
+        panelTheme: theme,
+        child: child,
       );
     } else {
       videoDetailController.childKey.currentState?.showBottomSheet(

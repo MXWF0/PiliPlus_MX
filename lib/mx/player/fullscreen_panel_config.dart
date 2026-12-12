@@ -40,7 +40,68 @@ const fullscreenRightControls = [
   BottomControlType.speed,
   BottomControlType.qa,
   BottomControlType.fullscreen,
+  BottomControlType.screenshot,
 ];
+
+enum FullscreenControlPosition {
+  bottomLeft('左下', '底栏左侧'),
+  bottomRight('右下', '底栏右侧'),
+  topRight('右上', '顶部右侧'),
+  sideRight('右侧', '右侧截帧');
+
+  const FullscreenControlPosition(this.label, this.section);
+  final String label;
+  final String section;
+}
+
+class FullscreenControlPositions {
+  FullscreenControlPositions.decode(Object? value) {
+    if (value is! Map) return;
+    for (final control in BottomControlType.values) {
+      // The old upper-left lane now belongs to navigation and the title.
+      if (value[control.name] == 'topLeft') {
+        move(control, .topRight);
+        continue;
+      }
+      for (final position in FullscreenControlPosition.values) {
+        if (position == .sideRight && control != .screenshot) continue;
+        if (value[control.name] == position.name) move(control, position);
+      }
+    }
+  }
+
+  static FullscreenControlPositions get current =>
+      FullscreenControlPositions.decode(Pref.fullscreenControlPositions);
+
+  final _positions = <BottomControlType, FullscreenControlPosition>{};
+
+  static FullscreenControlPosition defaultFor(BottomControlType control) =>
+      control == .screenshot
+      ? .sideRight
+      : fullscreenLeftControls.contains(control)
+      ? .bottomLeft
+      : .bottomRight;
+
+  FullscreenControlPosition positionOf(BottomControlType control) =>
+      _positions[control] ?? defaultFor(control);
+
+  Iterable<BottomControlType> at(FullscreenControlPosition position) =>
+      BottomControlType.values.where(
+        (control) => positionOf(control) == position,
+      );
+
+  void move(BottomControlType control, FullscreenControlPosition position) {
+    if (position == defaultFor(control)) {
+      _positions.remove(control);
+    } else {
+      _positions[control] = position;
+    }
+  }
+
+  Map<String, String> encode() => {
+    for (final entry in _positions.entries) entry.key.name: entry.value.name,
+  };
+}
 
 extension FullscreenBottomLabel on BottomControlType {
   String get label => switch (this) {
@@ -59,7 +120,18 @@ extension FullscreenBottomLabel on BottomControlType {
     .qa => '画质',
     .aiTranslate => 'AI 同传',
     .sendDanmaku => '发弹幕',
+    .screenshot => '截取视频帧',
   };
+}
+
+extension FullscreenControlOrder on FullscreenPanelConfig<BottomControlType> {
+  Iterable<BottomControlType> visibleAt(
+    FullscreenControlPositions positions,
+    FullscreenControlPosition position, {
+    Set<BottomControlType>? available,
+  }) => visible(positions.at(position)).where(
+    (control) => available == null || available.contains(control),
+  );
 }
 
 class FullscreenPanelConfig<T extends Enum> {
@@ -82,6 +154,12 @@ class FullscreenPanelConfig<T extends Enum> {
         [...fullscreenLeftControls, ...fullscreenRightControls],
         Pref.fullscreenBottomControls ??
             defaultSettings['setting'][SettingBoxKey.fullscreenBottomControls],
+      )..setVisible(.screenshot, Pref.showFsScreenshotBtn);
+
+  static FullscreenPanelConfig<BottomControlType> get defaultBottom =>
+      FullscreenPanelConfig.decode(
+        [...fullscreenLeftControls, ...fullscreenRightControls],
+        defaultSettings['setting'][SettingBoxKey.fullscreenBottomControls],
       );
 
   static FullscreenPanelConfig<FullscreenQuickAction> get quick =>
@@ -89,6 +167,12 @@ class FullscreenPanelConfig<T extends Enum> {
         FullscreenQuickAction.values,
         Pref.fullscreenQuickActions ??
             defaultSettings['setting'][SettingBoxKey.fullscreenQuickActions],
+      );
+
+  static FullscreenPanelConfig<FullscreenQuickAction> get defaultQuick =>
+      FullscreenPanelConfig.decode(
+        FullscreenQuickAction.values,
+        defaultSettings['setting'][SettingBoxKey.fullscreenQuickActions],
       );
 
   final _entries = <T, bool>{};
@@ -110,6 +194,16 @@ class FullscreenPanelConfig<T extends Enum> {
     sorted[firstIndex] = second;
     sorted[secondIndex] = first;
     final reordered = {for (final type in sorted) type: _entries[type]!};
+    _entries
+      ..clear()
+      ..addAll(reordered);
+  }
+
+  void insertBefore(T item, T? before) {
+    if (item == before) return;
+    final order = _entries.keys.toList()..remove(item);
+    order.insert(before == null ? order.length : order.indexOf(before), item);
+    final reordered = {for (final type in order) type: _entries[type]!};
     _entries
       ..clear()
       ..addAll(reordered);

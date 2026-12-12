@@ -1,5 +1,6 @@
 import 'package:PiliPlus/mx/player/tap_playback_prefetch.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -308,6 +309,10 @@ class _VideoCardVState extends State<VideoCardV> {
 
   Widget content(BuildContext context) {
     final theme = Theme.of(context);
+    final metadataColor =
+        widget.isHomeFeed && AdvancedMaterials.isEnabled(context)
+        ? theme.colorScheme.onSurfaceVariant
+        : null;
     final mid = videoItem.owner.mid;
     final author = Text(
       videoItem.owner.name.toString(),
@@ -317,7 +322,7 @@ class _VideoCardVState extends State<VideoCardV> {
       style: TextStyle(
         height: 1.5,
         fontSize: theme.textTheme.labelMedium!.fontSize,
-        color: theme.colorScheme.outline,
+        color: metadataColor ?? theme.colorScheme.outline,
       ),
     );
     return Expanded(
@@ -334,7 +339,7 @@ class _VideoCardVState extends State<VideoCardV> {
                 style: const TextStyle(height: 1.38),
               ),
             ),
-            videoStat(theme),
+            videoStat(theme, metadataColor),
             Row(
               spacing: 2,
               children: [
@@ -388,18 +393,20 @@ class _VideoCardVState extends State<VideoCardV> {
     );
   }
 
-  Widget videoStat(ThemeData theme) {
+  Widget videoStat(ThemeData theme, Color? metadataColor) {
     return Row(
       children: [
         StatWidget(
           type: .play,
           value: videoItem.stat.view,
+          color: metadataColor,
         ),
         if (videoItem.goto != 'picture') ...[
           const SizedBox(width: 4),
           StatWidget(
             type: .danmaku,
             value: videoItem.stat.danmu,
+            color: metadataColor,
           ),
         ],
         if (videoItem is RcmdVideoItemModel) ...[
@@ -409,7 +416,9 @@ class _VideoCardVState extends State<VideoCardV> {
             TextSpan(
               style: TextStyle(
                 fontSize: theme.textTheme.labelSmall!.fontSize,
-                color: theme.colorScheme.outline.withValues(alpha: 0.8),
+                color:
+                    metadataColor ??
+                    theme.colorScheme.outline.withValues(alpha: 0.8),
               ),
               text: DateFormatUtils.dateFormat(
                 videoItem.pubdate,

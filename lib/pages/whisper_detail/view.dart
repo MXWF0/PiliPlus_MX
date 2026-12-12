@@ -7,13 +7,15 @@ import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformAlwaysClampingPhysics;
 import 'package:PiliPlus/grpc/bilibili/im/type.pb.dart' show Msg;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/pages/whisper_detail/controller.dart';
@@ -54,73 +56,71 @@ class _WhisperDetailPageState
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
-    late final containerColor = ElevationOverlay.colorWithOverlay(
-      theme.colorScheme.surface,
-      theme.hoverColor,
-      1,
-    );
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (_whisperDetailController.mid != null) {
-              feedBack();
-              Get.toNamed('/member?mid=${_whisperDetailController.mid}');
-            }
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              NetworkImgLayer(
-                width: 34,
-                height: 34,
-                type: ImageType.avatar,
-                src: _whisperDetailController.face,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  _whisperDetailController.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(height: 1, fontSize: 16),
-                  strutStyle: const StrutStyle(
-                    leading: 0,
-                    height: 1,
-                    fontSize: 16,
-                  ),
+    return MxProgressiveScaffold(
+      forceBlur: true,
+      title: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (_whisperDetailController.mid != null) {
+            feedBack();
+            Get.toNamed('/member?mid=${_whisperDetailController.mid}');
+          }
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NetworkImgLayer(
+              width: 34,
+              height: 34,
+              type: ImageType.avatar,
+              src: _whisperDetailController.face,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                _whisperDetailController.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  height: 1,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                ),
+                strutStyle: const StrutStyle(
+                  leading: 0,
+                  height: 1,
+                  fontSize: 16,
                 ),
               ),
-              if (_whisperDetailController.isLive) ...[
-                const SizedBox(width: 10),
-                Image.asset(
-                  Assets.livingRect,
-                  height: 16,
-                  cacheHeight: 16.cacheSize(context),
-                  filterQuality: FilterQuality.low,
-                ),
-              ],
+            ),
+            if (_whisperDetailController.isLive) ...[
+              const SizedBox(width: 10),
+              Image.asset(
+                Assets.livingRect,
+                height: 16,
+                cacheHeight: 16.cacheSize(context),
+                filterQuality: FilterQuality.low,
+              ),
             ],
-          ),
+          ],
         ),
-        actions: [
-          IconButton(
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 12),
+          child: MxCircleIsland(
+            size: 44,
             tooltip: '设置',
             onPressed: () => Get.to(
               WhisperLinkSettingPage(
                 talkerUid: _whisperDetailController.talkerId,
               ),
             ),
-            icon: Icon(
-              size: 22,
-              Icons.settings,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
+            icon: const Icon(Icons.settings_outlined),
           ),
-          const SizedBox(width: 5),
-        ],
-      ),
+        ),
+      ],
       body: Padding(
         padding: EdgeInsets.only(left: padding.left, right: padding.right),
         child: Column(
@@ -137,11 +137,11 @@ class _WhisperDetailPageState
             if (_whisperDetailController.mid != null) ...[
               ConstrainedBox(
                 constraints: _kConstraints,
-                child: _buildInputView(containerColor),
+                child: _buildInputView(),
               ),
               ConstrainedBox(
                 constraints: _kConstraints,
-                child: buildPanelContainer(containerColor),
+                child: buildPanelContainer(),
               ),
             ] else
               SizedBox(height: padding.bottom),
@@ -159,7 +159,12 @@ class _WhisperDetailPageState
             ? ChatListView.separated(
                 maxExtent: _kMaxExtent,
                 itemCount: response.length,
-                padding: const .all(kChatListPadding),
+                padding: EdgeInsets.fromLTRB(
+                  kChatListPadding,
+                  MxProgressiveScaffold.topInsetOf(context) + kChatListPadding,
+                  kChatListPadding,
+                  kChatListPadding,
+                ),
                 physics: platformAlwaysClampingPhysics,
                 controller: _whisperDetailController.scrollController,
                 itemBuilder: (context, int index) {
@@ -232,15 +237,16 @@ class _WhisperDetailPageState
 
   void onLongPress(int index, Msg item, bool isOwner) {
     Feedback.forLongPress(context);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        content: isOwner
-            ? ListTile(
+    showWeekoActionSheet<void>(
+      context,
+      groups: [
+        WeekoActionGroup(
+          items: [
+            if (isOwner)
+              WeekoActionItem(
+                title: '撤回',
+                leading: const Icon(Icons.undo),
                 onTap: () {
-                  Get.back();
                   _whisperDetailController.sendMsg(
                     message: '${item.msgKey}',
                     onClearText: editController.clear,
@@ -248,65 +254,73 @@ class _WhisperDetailPageState
                     index: index,
                   );
                 },
-                dense: true,
-                title: const Text('撤回', style: TextStyle(fontSize: 14)),
               )
-            : ListTile(
-                onTap: () {
-                  Get.back();
-                  onReport(item);
-                },
-                dense: true,
-                title: const Text('举报', style: TextStyle(fontSize: 14)),
+            else
+              WeekoActionItem(
+                title: '举报',
+                leading: const Icon(Icons.flag_outlined),
+                onTap: () => onReport(item),
               ),
-      ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _buildInputView(Color containerColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: containerColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+  Widget _buildInputView() {
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Row(
+        spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IconButton(
+          MxCircleIsland(
+            size: 48,
             onPressed: () =>
                 updatePanelType(panelType.value == .emoji ? .keyboard : .emoji),
-            icon: const Icon(Icons.emoji_emotions),
+            icon: const Icon(Icons.emoji_emotions_outlined),
             tooltip: '表情',
           ),
           Expanded(
-            child: RichTextField(
-              key: key,
-              focusNode: focusNode,
-              controller: editController,
-              minLines: 1,
-              maxLines: 4,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(
-                filled: true,
-                hintText: '发个消息聊聊呗~',
-                fillColor: theme.colorScheme.surface,
-                border: const OutlineInputBorder(
-                  borderSide: BorderSide.none,
-                  borderRadius: BorderRadius.all(Radius.circular(6)),
-                  gapPadding: 0,
-                ),
-                contentPadding: const EdgeInsets.all(10),
+            child: MxIslandSurface(
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(24)),
               ),
-              // inputFormatters: [LengthLimitingTextInputFormatter(500)],
+              child: RichTextField(
+                key: key,
+                focusNode: focusNode,
+                controller: editController,
+                minLines: 1,
+                maxLines: 4,
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
+                textInputAction: TextInputAction.newline,
+                decoration: InputDecoration(
+                  filled: false,
+                  hintText: '发消息',
+                  hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  constraints: const BoxConstraints(minHeight: 48),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                // inputFormatters: [LengthLimitingTextInputFormatter(500)],
+              ),
             ),
           ),
           Obx(
             () {
               final enablePublish = this.enablePublish.value;
-              return IconButton(
+              return MxCircleIsland(
+                size: 48,
+                foregroundColor: enablePublish
+                    ? colors.primary
+                    : colors.onSurface,
                 onPressed: () async {
                   if (enablePublish) {
                     _whisperDetailController.sendMsg(

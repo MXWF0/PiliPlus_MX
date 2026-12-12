@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:flutter/gestures.dart' show VerticalDragGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
@@ -63,19 +64,23 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
         bottomSheetTheme.constraints ??
         defaults.constraints;
 
-    final material = Material(
-      color: bottomSheetTheme.backgroundColor ?? defaults.backgroundColor,
-      shape: bottomSheetTheme.shape ?? defaults.shape,
-      clipBehavior: widget.opaqueContent ? Clip.antiAlias : Clip.none,
-      child: widget.builder(context),
-    );
+    final color = bottomSheetTheme.backgroundColor ?? defaults.backgroundColor;
+    final shape = bottomSheetTheme.shape ?? defaults.shape;
+    final child = widget.builder(context);
     Widget bottomSheet = KeyedSubtree(
       key: childKey,
       child: widget.opaqueContent
-          ? material
-          : SurfaceMaterial(
-              kind: SurfaceMaterialKind.bottomSheet,
-              material: material,
+          ? Material(
+              color: color,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            )
+          : WeekoSheetSurface.material(
+              context,
+              color: color,
+              shape: shape,
+              child: child,
             ),
     );
 

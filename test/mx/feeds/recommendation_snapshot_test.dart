@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/mx/feeds/recommendation_snapshot.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -109,6 +110,26 @@ void main() {
     });
   }
 
+  test(
+    'upward pagination skips filtered pages and keeps unique cards in order',
+    () async {
+      final controller = _Recommendations()..page = 1;
+      controller.loadingState.value = const Success(['old']);
+      addTearDown(controller.onClose);
+      final load = controller.loadMoreFromScroll();
+      expect(controller.loadMoreFromScroll(), same(load));
+      await Future<void>.delayed(Duration.zero);
+      controller.responses.last.complete(const Success(['old']));
+      await Future<void>.delayed(Duration.zero);
+      controller.responses.last.complete(const Success(<String>[]));
+      await Future<void>.delayed(Duration.zero);
+      controller.responses.last.complete(const Success(['old', 'new', 'new']));
+      await load;
+      expect(controller.requested, [1, 2, 3]);
+      expect(controller.loadingState.value.dataOrNull, ['old', 'new']);
+    },
+  );
+
   testWidgets(
     'pagination continues after queuing new cards for a scrolled feed',
     (
@@ -137,7 +158,7 @@ void main() {
       expect(controller.requested, [0, 1]);
       expect(controller.hasFreshRecommendations, isFalse);
       expect(controller.scrollController.offset, 100);
-    controller.responses.last.complete(const Success(['next']));
+      controller.responses.last.complete(const Success(['next']));
       await load;
       expect(controller.loadingState.value.dataOrNull, [
         'cached',
@@ -145,6 +166,54 @@ void main() {
         'next',
       ]);
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  test(
+    'pull refresh waits for paging and cancels the rest of its batch',
+    () async {
+      final controller = _Recommendations()
+        ..page = 1
+        ..enableSaveLastData = false;
+      controller.loadingState.value = const Success(['old']);
+      addTearDown(controller.onClose);
+
+      final load = controller.loadMoreFromScroll();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.requested, [1]);
+      final refresh = controller.onRefresh();
+      expect(controller.onRefresh(), same(refresh));
+      controller.responses.single.complete(const Success(['older']));
+      await load;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.requested, [1, 0]);
+      controller.responses.last.complete(const Success(['new']));
+      await refresh;
+      expect(controller.loadingState.value.dataOrNull, ['new']);
+    },
+  );
+
+  test(
+    'rule changes replace the feed and ignore an older in-flight response',
+    () async {
+      final controller = _Recommendations()..onInit();
+      addTearDown(controller.onClose);
+      final previous = controller.responses.single;
+      await GStorage.putSetting(SettingBoxKey.personalRecommendationRules, {
+        'minViews': 200,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.responses, hasLength(2));
+      previous.complete(const Success(['old rules']));
+      controller.responses.last.complete(const Success(['new rules']));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.loadingState.value.dataOrNull, ['new rules']);
+      await GStorage.putSetting(SettingBoxKey.personalRecommendationRules, {
+        'minViews': 200,
+        'showShortcut': false,
+      });
+      expect(controller.responses, hasLength(2));
     },
   );
 }

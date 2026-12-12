@@ -28,8 +28,8 @@ class PlaybackFailoverController {
     required this.allowSoftware,
     required this.allowLines,
     this.checkExhausted,
-    this.stallTimeout = const Duration(seconds: 10),
-    this.cooldown = const Duration(seconds: 8),
+    this.stallTimeout = const Duration(seconds: 6),
+    this.cooldown = const Duration(seconds: 5),
     Duration Function()? elapsed,
   }) : _elapsed =
            elapsed ??
@@ -45,8 +45,9 @@ class PlaybackFailoverController {
   final Duration stallTimeout;
   final Duration cooldown;
   final Duration Function() _elapsed;
-  final _stalls = <Duration>[];
-  Timer? _stallTimer, _retryTimer;
+  static const _networkGrace = Duration(seconds: 2);
+  Timer? _stallTimer, _networkTimer, _retryTimer;
+  Duration? _lastAdvance;
   Duration? _lastSwitch;
   Object? _session;
   bool _active = false;
@@ -71,6 +72,7 @@ class PlaybackFailoverController {
     line = 0;
     _lineCount = lineCount;
     _lastSwitch = null;
+    _lastAdvance = null;
     _busy = _opening = _exhausted = _seeking = _buffering = _retryAfterOpen =
         false;
     _softwareAfterOpen = false;
@@ -79,7 +81,12 @@ class PlaybackFailoverController {
 
   void restart() => reset(_session, _lineCount);
 
-  void beginOpening() => _opening = true;
+  void beginOpening() {
+    _opening = true;
+    _lastAdvance = null;
+    _retryAfterOpen = false;
+    _cancelPending();
+  }
 
   void finishOpening({required bool buffering}) {
     _opening = false;
@@ -96,6 +103,7 @@ class PlaybackFailoverController {
   }
 
   void setSeeking(bool value, {bool? buffering}) {
+    if (_seeking == value) return;
     _seeking = value;
     _cancelPending();
     _buffering = buffering ?? _buffering;
@@ -103,37 +111,54 @@ class PlaybackFailoverController {
   }
 
   void advancing() {
-    if (_buffering) return;
+    _lastAdvance = _elapsed();
+    _networkTimer?.cancel();
+    _networkTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
   }
 
   void preferencesChanged() {
-    _stallTimer?.cancel();
-    if (_active && _buffering) _startStallTimer();
+    if (!allowLines()) {
+      _cancelPending();
+    } else if (_stallTimer == null) {
+      _startStallTimer();
+    }
   }
 
   void bufferingChanged(bool value) {
     if (_buffering == value) return;
     _buffering = value;
     _stallTimer?.cancel();
-    if (!value || !_active || _seeking || _busy || _opening || !allowLines()) {
-      return;
-    }
-    final now = _elapsed();
-    _stalls.removeWhere((time) => now - time >= const Duration(seconds: 30));
-    _stalls.add(now);
-    if (_stalls.length >= 3) {
-      _requestLine();
-    } else {
-      _startStallTimer();
-    }
+    _stallTimer = null;
+    if (value) _startStallTimer();
   }
 
-  void _startStallTimer() {
+  void _startStallTimer([Duration? wait]) {
+    if (!_active ||
+        !_buffering ||
+        _seeking ||
+        _busy ||
+        _opening ||
+        _exhausted ||
+        !allowLines() ||
+        line + 1 >= _lineCount) {
+      return;
+    }
     _stallTimer?.cancel();
-    if (_seeking || _busy || _opening || !allowLines()) return;
-    _stallTimer = Timer(stallTimeout, _requestLine);
+    final started = _elapsed();
+    _stallTimer = Timer(wait ?? stallTimeout, () {
+      _stallTimer = null;
+      final progress = _lastAdvance;
+      if (progress != null && progress > started) {
+        final remaining = stallTimeout - (_elapsed() - progress);
+        if (remaining > Duration.zero) {
+          _startStallTimer(remaining);
+          return;
+        }
+      }
+      _requestLine(requiresBuffering: true);
+    });
   }
 
   void error(String event, {bool allowCodecError = true}) {
@@ -144,21 +169,36 @@ class PlaybackFailoverController {
         !software &&
         _codecError.hasMatch(message) &&
         allowSoftware();
-    final networkError = _networkError.hasMatch(message);
+    final openError = _openError.hasMatch(message);
     if (_busy || _opening) {
       if (codecError) {
         _softwareAfterOpen = true;
       }
-      if (networkError) {
+      if (openError) {
         _retryAfterOpen = true;
       }
       return;
     }
     if (codecError) {
-      _retryAfterOpen |= networkError;
+      _retryAfterOpen |= openError;
       software = true;
       unawaited(_recover(.software));
-    } else if (networkError) {
+    } else if (openError && _lastAdvance == null) {
+      sourceFailed();
+    } else if (openError || _readError.hasMatch(message)) {
+      // A demuxer can report a failed read while its buffered frames still play.
+      _networkTimer ??= Timer(_networkGrace, () {
+        _networkTimer = null;
+        _requestLine();
+      });
+    }
+  }
+
+  void sourceFailed() {
+    if (!_active || _seeking) return;
+    if (_busy || _opening) {
+      _retryAfterOpen = true;
+    } else {
       _requestLine();
     }
   }
@@ -166,26 +206,38 @@ class PlaybackFailoverController {
   static final _codecError = RegExp(
     r'could not open codec|(?:hwdec|hardware decod|mediacodec).*(?:failed|error|initialization fail)|failed to (?:initialize|open).*hardware decod',
   );
-  static final _networkError = RegExp(
-    r'(?:failed to open|can not open external file) https?://|tcp: ffurl_read returned|http (?:error )?403|403 forbidden|connection timed out',
+  static final _openError = RegExp(
+    r'(?:failed to open|can not open external file) (?:https?|edl)://|http (?:error )?(?:403|404|410|5\d\d)\b|403 forbidden',
+  );
+  static final _readError = RegExp(
+    r'tcp: ffurl_read returned -\d+|connection timed out',
   );
 
   static bool handles(String event, {required bool allowCodecError}) {
     final message = event.toLowerCase();
-    return _networkError.hasMatch(message) ||
+    return _openError.hasMatch(message) ||
+        _readError.hasMatch(message) ||
         allowCodecError && _codecError.hasMatch(message);
   }
 
-  void _requestLine() {
+  void _requestLine({bool requiresBuffering = false}) {
     if (!_active || _seeking || _busy || _opening || _exhausted) return;
     final allowSwitch = allowLines();
+    if (requiresBuffering &&
+        (!_buffering || !allowSwitch || line + 1 >= _lineCount)) {
+      return;
+    }
     if (!allowSwitch && checkExhausted?.call() != true) return;
     if (_lastSwitch case final previous?) {
       final remaining = cooldown - (_elapsed() - previous);
       if (remaining > Duration.zero) {
+        if (!requiresBuffering) {
+          _retryTimer?.cancel();
+          _retryTimer = null;
+        }
         _retryTimer ??= Timer(remaining, () {
           _retryTimer = null;
-          _requestLine();
+          _requestLine(requiresBuffering: requiresBuffering);
         });
         return;
       }
@@ -215,6 +267,7 @@ class PlaybackFailoverController {
   }
 
   void _continueRecovery() {
+    if (_busy || _opening) return;
     final softwarePending = _softwareAfterOpen;
     _softwareAfterOpen = false;
     if (softwarePending &&
@@ -234,8 +287,10 @@ class PlaybackFailoverController {
 
   void _cancelPending() {
     _stallTimer?.cancel();
+    _stallTimer = null;
+    _networkTimer?.cancel();
+    _networkTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
-    _stalls.clear();
   }
 }

@@ -309,6 +309,8 @@ class _ProgressiveBlurFeather extends CustomPainter {
       oldDelegate.fullStop != fullStop || oldDelegate.opacity != opacity;
 }
 
+const _toolbarFeatherExtent = 28.0;
+
 class MxProgressiveBlurBackdrop extends StatelessWidget {
   const MxProgressiveBlurBackdrop({
     super.key,
@@ -434,10 +436,37 @@ class MxProgressiveBlurBackdrop extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final glass = AdvancedMaterials.isEnabled(context);
 
+    if (forceVisible) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final tint = scheme.surface.withValues(alpha: glass ? .96 : 1);
+          final edge = (1 - _toolbarFeatherExtent / constraints.maxHeight)
+              .clamp(0.0, 1.0);
+          final overlay = DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, edge, 1],
+                colors: [tint, tint, tint.withValues(alpha: 0)],
+              ),
+            ),
+            child: const SizedBox.expand(),
+          );
+          return glass
+              ? MxContinuousBlurStack(
+                  progress: 1,
+                  featherExtent: _toolbarFeatherExtent,
+                  overlay: overlay,
+                )
+              : overlay;
+        },
+      );
+    }
     return ValueListenableBuilder<double>(
       valueListenable: progressListenable,
       builder: (context, progress, _) {
-        final p = forceVisible ? 1.0 : progress.clamp(0.0, 1.0);
+        final p = progress.clamp(0.0, 1.0);
         if (p <= 0.001) {
           return const SizedBox.shrink();
         }
@@ -517,7 +546,7 @@ class MxProgressiveAppBar extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          bottom: -28,
+          bottom: -_toolbarFeatherExtent,
           child: IgnorePointer(
             child: MxProgressiveBlurBackdrop(
               progressListenable: scrollProgress ?? _zeroProgress,

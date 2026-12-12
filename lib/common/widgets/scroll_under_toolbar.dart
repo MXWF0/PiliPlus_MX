@@ -97,7 +97,7 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
 
   final _leadingExtents = <int, double>{};
   final _reportLeading = <int, ValueChanged<double>>{};
-  final _visibleFloatingHeaders = <int>{};
+  final _floatingExtents = <int, double>{};
   final _reportFloating = <int, ValueChanged<double>>{};
 
   @override
@@ -114,7 +114,7 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
       _visibleOverlap = 0;
       _offsets.clear();
       _leadingExtents.clear();
-      _visibleFloatingHeaders.clear();
+      _floatingExtents.clear();
     }
     if (oldWidget.controller != widget.controller ||
         oldWidget.keepBackdropAtTop != widget.keepBackdropAtTop) {
@@ -200,7 +200,7 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
     final backing = wallpaper ? Colors.transparent : scheme.surface;
     final readableTint = widget.readableBackdrop
         ? scheme.surface.withValues(
-            alpha: scheme.brightness == Brightness.dark ? .93 : .95,
+            alpha: scheme.brightness == Brightness.dark ? .93 : .88,
           )
         : null;
     final keepBackdropAtTop = widget.keepBackdropAtTop;
@@ -243,9 +243,9 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
                 // Keep the home filter mounted, but leave the first row
                 // clear until the list scrolls under the toolbar.
                 final useBlur = canBlur && (keepBackdropAtTop || progress > 0);
-                final joined =
-                    readableTint != null &&
-                    _visibleFloatingHeaders.contains(widget.controller.index);
+                final floatingExtent =
+                    _floatingExtents[widget.controller.index] ?? 0.0;
+                final joined = readableTint != null && floatingExtent > 0;
                 final overflow = joined
                     ? 0.0
                     : keepBackdropAtTop
@@ -270,7 +270,7 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
                             colors: [
                               scheme.surface.withValues(alpha: .98),
                               Color.lerp(backing, readableTint, progress)!,
-                              if (!joined) Colors.transparent,
+                              if (!joined) readableTint.withValues(alpha: 0),
                             ],
                           ),
                         ),
@@ -325,6 +325,29 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
                               )
                             : overlay,
                       ),
+                      if (joined && scheme.brightness == Brightness.light)
+                        Positioned(
+                          top: visibleHeight + floatingExtent,
+                          left: 0,
+                          right: 0,
+                          height: feather,
+                          child: MxContinuousBlurStack(
+                            featherExtent: feather,
+                            progress: useBlur ? progress : 0,
+                            overlay: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    readableTint,
+                                    readableTint.withValues(alpha: 0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 );
@@ -432,10 +455,9 @@ class _ScrollUnderToolbarState extends State<ScrollUnderToolbar> {
           : _reportFloating.putIfAbsent(
               index,
               () => (extent) {
-                final changed = extent > 0
-                    ? _visibleFloatingHeaders.add(index)
-                    : _visibleFloatingHeaders.remove(index);
-                if (changed) _notifyOverlap();
+                final previous = _floatingExtents[index] ?? 0.0;
+                _floatingExtents[index] = extent;
+                if ((extent - previous).abs() > .01) _notifyOverlap();
               },
             ),
       onLeadingExtent: _reportLeading.putIfAbsent(

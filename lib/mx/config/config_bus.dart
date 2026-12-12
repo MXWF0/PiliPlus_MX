@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 enum MxConfigDomain {
   navigation,
   feeds,
+  recommendationRules,
   comments,
+  search,
   network,
   player,
   downloads,
@@ -46,7 +48,16 @@ class MxConfigBus {
     SettingBoxKey.smallCardWidth ||
     SettingBoxKey.recommendCardWidth ||
     SettingBoxKey.mineTabs => .feeds,
+    SettingBoxKey.personalRecommendationRules ||
+    SettingBoxKey.minDurationForRcmd ||
+    SettingBoxKey.minPlayForRcmd ||
+    SettingBoxKey.minLikeRatioForRecommend ||
+    SettingBoxKey.exemptFilterForFollowed ||
+    SettingBoxKey.banWordForRecommend ||
+    SettingBoxKey.banWordForZone ||
+    SettingBoxKey.applyFilterToRelatedVideos => .recommendationRules,
     SettingBoxKey.saveReply || SettingBoxKey.antiGoodsReply => .comments,
+    SettingBoxKey.anonymousSearch => .search,
     SettingBoxKey.CDNService ||
     SettingBoxKey.enableHttp2 ||
     SettingBoxKey.badCertificateCallback ||
@@ -58,6 +69,7 @@ class MxConfigBus {
     SettingBoxKey.autoSoftwareDecode ||
     SettingBoxKey.autoPlaybackLine ||
     SettingBoxKey.nextEpisodePrefetch ||
+    SettingBoxKey.watchLaterVideoTouch ||
     SettingBoxKey.adaptiveVideoRefresh ||
     SettingBoxKey.hdrPreset ||
     SettingBoxKey.danmakuVariantRules ||
@@ -67,7 +79,9 @@ class MxConfigBus {
     SettingBoxKey.mergeDanmaku ||
     SettingBoxKey.danmakuSmartFold ||
     SettingBoxKey.danmakuFeaturedOnly ||
+    SettingBoxKey.showFsScreenshotBtn ||
     SettingBoxKey.fullscreenBottomControls ||
+    SettingBoxKey.fullscreenControlPositions ||
     SettingBoxKey.fullscreenQuickActions => .player,
     SettingBoxKey.downloadConcurrency ||
     SettingBoxKey.downloadWifiOnly ||

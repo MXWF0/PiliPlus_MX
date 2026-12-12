@@ -91,19 +91,22 @@ class ChatItem extends StatelessWidget {
             decoration: BoxDecoration(
               color: isOwner
                   ? theme.colorScheme.secondaryContainer
-                  : theme.colorScheme.onInverseSurface,
+                  : theme.colorScheme.surfaceContainerHigh,
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: .35),
+              ),
               borderRadius: isOwner
                   ? const .only(
-                      topLeft: .circular(16),
-                      topRight: .circular(16),
-                      bottomLeft: .circular(16),
-                      bottomRight: .circular(6),
+                      topLeft: .circular(20),
+                      topRight: .circular(20),
+                      bottomLeft: .circular(20),
+                      bottomRight: .circular(8),
                     )
                   : const .only(
-                      topLeft: .circular(16),
-                      topRight: .circular(16),
-                      bottomLeft: .circular(6),
-                      bottomRight: .circular(16),
+                      topLeft: .circular(20),
+                      topRight: .circular(20),
+                      bottomLeft: .circular(8),
+                      bottomRight: .circular(20),
                     ),
             ),
             padding: isPic

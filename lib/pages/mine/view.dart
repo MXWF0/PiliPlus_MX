@@ -561,6 +561,7 @@ class _MediaPageState extends CommonPageState<MinePage>
       controller.laterCtr!,
       itemBuilder: (element) => MineLaterItem(
         item: element,
+        playlistCount: controller.laterCtr!.count,
         onPop: () => _autoRefresh(controller.laterCtr!),
       ),
       detailRoute: '/later',

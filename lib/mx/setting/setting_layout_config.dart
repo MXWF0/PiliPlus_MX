@@ -6,6 +6,7 @@ String settingKey(SettingType type, SettingsModel model) => switch (model) {
   SwitchModel(:final setKey) => setKey,
   SplitModel(:final switchModel) => switchModel.setKey,
   NormalModel() ||
+  WidgetSettingModel() ||
   PopupModel() => '${type.name}:${model.title ?? model.effectiveTitle}',
 };
 
@@ -33,6 +34,7 @@ const settingLayout = <SettingType, List<MxSettingGroupSpec>>{
       'playSetting:倍速设置',
       'playSetting:播放顺序',
       SettingBoxKey.nextEpisodePrefetch,
+      SettingBoxKey.watchLaterVideoTouch,
       SettingBoxKey.continuePlayInBackground,
       SettingBoxKey.autoPiP,
       SettingBoxKey.pipNoDanmaku,
@@ -206,6 +208,8 @@ const settingLayout = <SettingType, List<MxSettingGroupSpec>>{
     ]),
     MxSettingGroupSpec('搜索与浏览', [
       SettingBoxKey.searchSuggestion,
+      SettingBoxKey.anonymousSearch,
+      'extraSetting:打开受支持的链接',
       SettingBoxKey.recordSearchHistory,
       SettingBoxKey.enableHotKey,
       SettingBoxKey.enableSearchRcmd,
@@ -247,14 +251,27 @@ const settingLayout = <SettingType, List<MxSettingGroupSpec>>{
       SettingBoxKey.enableSaveLastData,
       SettingBoxKey.savedRcmdTip,
     ]),
-    MxSettingGroupSpec('推荐过滤', [
-      'recommendSetting:标题关键词过滤',
-      'recommendSetting:分区关键词过滤',
-      'recommendSetting:视频时长过滤',
-      'recommendSetting:播放量过滤',
-      'recommendSetting:点赞率过滤',
-      SettingBoxKey.exemptFilterForFollowed,
-      SettingBoxKey.applyFilterToRelatedVideos,
+    MxSettingGroupSpec('数值筛选', [
+      'recommendSetting:最低播放量',
+      'recommendSetting:最短视频时长',
+      'recommendSetting:最低点赞率',
+      'recommendSetting:最低点赞数',
+      'recommendSetting:最近发布',
+    ]),
+    MxSettingGroupSpec('排除规则', [
+      'recommendSetting:标题关键词',
+      'recommendSetting:分区关键词',
+      'recommendSetting:UP 主昵称或 UID',
+      'recommendSetting:导入与导出规则',
+    ]),
+    MxSettingGroupSpec('筛选范围', [
+      'recommendSetting:保留已关注用户的推荐',
+      'recommendSetting:过滤竖屏视频',
+      'recommendSetting:筛选详情页相关视频',
+    ]),
+    MxSettingGroupSpec('入口与提示', [
+      'recommendSetting:在首页显示筛选入口',
+      'recommendSetting:提示筛选条件过严',
     ]),
   ],
   .replySetting: [

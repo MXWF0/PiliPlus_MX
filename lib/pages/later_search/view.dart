@@ -1,11 +1,10 @@
-import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models_new/later/data.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
+import 'package:PiliPlus/mx/player/watch_later_playback.dart';
 import 'package:PiliPlus/pages/common/search/common_search_page.dart';
 import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart';
 import 'package:PiliPlus/pages/later_search/controller.dart';
 import 'package:PiliPlus/utils/grid.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -75,26 +74,15 @@ class _LaterSearchPageState
           index: index,
           videoItem: item,
           ctr: controller,
-          onViewLater: (cid) {
-            PageUtils.toVideoPage(
-              bvid: item.bvid,
-              cid: cid,
-              cover: item.pic,
-              title: item.title,
-              dimension: item.dimension,
-              extraArguments: enablePlayAll
-                  ? {
-                      'oid': item.aid,
-                      'sourceType': SourceType.watchLater,
-                      'count': controller.count,
-                      'favTitle': '稍后再看',
-                      'mediaId': controller.mid,
-                      'desc': false,
-                      'isContinuePlaying': index != 0,
-                    }
-                  : const {'viewLater': true},
-            );
-          },
+          onOpen: () => openWatchLaterVideo(
+            item,
+            arguments: watchLaterPlaybackArguments(
+              playAll: enablePlayAll,
+              mid: controller.mid,
+              count: controller.count,
+              aid: item.aid,
+            ),
+          ),
         );
       },
       itemCount: list.length,

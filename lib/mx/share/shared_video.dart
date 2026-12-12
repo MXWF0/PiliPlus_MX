@@ -27,20 +27,19 @@ class SharedVideo {
     String text, {
     Future<String?> Function(String) redirect = UrlUtils.parseRedirectUrl,
   }) async {
-    final link = BiliVideoLink.parse(text);
-    if (link == null || !isBilibili(link)) {
+    final parsed = BiliVideoLink.parse(text);
+    final link = parsed == null ? null : BiliVideoLink.playbackUri(parsed);
+    if (link == null) {
       throw PlatformException(code: 'link', message: '仅支持 B 站视频');
     }
     if (link.host.toLowerCase() != 'b23.tv') return link;
     final resolved = await redirect(link.toString());
     final target = resolved == null ? null : Uri.tryParse(resolved);
-    if (target == null ||
-        !isBilibili(target) ||
-        target.host.toLowerCase() == 'b23.tv' ||
-        !BiliVideoLink.isVideo(target)) {
+    final video = target == null ? null : BiliVideoLink.playbackUri(target);
+    if (video == null || video.host == 'b23.tv') {
       throw PlatformException(code: 'link', message: '无法解析短链接');
     }
-    return target;
+    return video;
   }
 
   static void install() {

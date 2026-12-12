@@ -9,6 +9,9 @@ import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
+import 'package:PiliPlus/mx/design/mx_notice_entrance.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules_sheet.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/utils/grid.dart';
@@ -27,6 +30,31 @@ class RcmdPage extends StatefulWidget {
 class _RcmdPageState extends State<RcmdPage>
     with AutomaticKeepAliveClientMixin {
   final controller = Get.put(RcmdController());
+  bool _requestedMore = false;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final nearTail =
+        notification.metrics.extentAfter <
+        notification.metrics.viewportDimension * .75;
+    if (!nearTail ||
+        (notification is ScrollStartNotification &&
+            notification.dragDetails != null)) {
+      _requestedMore = false;
+    }
+    final towardsTail = switch (notification) {
+      ScrollUpdateNotification(:final scrollDelta) => (scrollDelta ?? 0) > 0,
+      OverscrollNotification(:final overscroll) => overscroll > 0,
+      _ => false,
+    };
+    if (nearTail && towardsTail && !_requestedMore) {
+      _requestedMore = true;
+      controller.loadMoreFromScroll();
+    }
+    return false;
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -43,22 +71,44 @@ class _RcmdPageState extends State<RcmdPage>
       child: refreshIndicator(
         key: controller.refreshKey,
         onRefresh: controller.onRefresh,
-        child: CustomScrollView(
-          controller: controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(
-                top:
-                    Style.cardSpace +
-                    (ToolbarScrollInset.of(context)?.extent ?? 0),
-                bottom: 100,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: CustomScrollView(
+            controller: controller.scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  top:
+                      Style.cardSpace +
+                      (ToolbarScrollInset.of(context)?.extent ?? 0),
+                  bottom: 100,
+                ),
+                sliver: Obx(
+                  () => SliverMainAxisGroup(
+                    slivers: [
+                      if (controller.filterWarning.value)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: WeekoCard(
+                              child: ListTile(
+                                leading: const Icon(Icons.filter_alt_outlined),
+                                title: const Text('多数推荐已被筛除'),
+                                subtitle: const Text('可放宽条件，减少反复加载'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => showRecommendationRules(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      _buildBody(colorScheme, controller.loadingState.value),
+                    ],
+                  ),
+                ),
               ),
-              sliver: Obx(
-                () => _buildBody(colorScheme, controller.loadingState.value),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -87,9 +137,11 @@ class _RcmdPageState extends State<RcmdPage>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       if (hasFresh)
-                        ActionChip(
-                          label: const Text('有新推荐'),
-                          onPressed: controller.showFreshRecommendations,
+                        MxNoticeEntrance(
+                          child: ActionChip(
+                            label: const Text('有新推荐'),
+                            onPressed: controller.showFreshRecommendations,
+                          ),
                         ),
                       if (hasFresh && showFab) const SizedBox(height: 8),
                       if (showFab)
@@ -132,9 +184,6 @@ class _RcmdPageState extends State<RcmdPage>
       builder: (response) => SliverGrid.builder(
         gridDelegate: gridDelegate,
         itemBuilder: (context, index) {
-          if (index == response.length - 1) {
-            controller.onLoadMore();
-          }
           if (controller.lastRefreshAt != null) {
             if (controller.lastRefreshAt == index) {
               return GestureDetector(

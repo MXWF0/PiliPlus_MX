@@ -114,12 +114,14 @@ mixin ScrollOffsetMixin<T extends StatefulWidget> on State<T> {
   int get itemIndex;
   int get itemCount;
   ScrollController get scrollController;
+  double get itemBottomPadding => _kBottomPadding;
 
   void jumpToCurrent([_]) {
     final position = scrollController.position;
     final (double offset, double remain) = calcFixedItemOffset(
       index: itemIndex,
       itemCount: itemCount,
+      bottomPadding: itemBottomPadding,
     );
     final adjustOffset = adjustScrollOffset(
       offset: offset,

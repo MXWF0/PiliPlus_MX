@@ -426,7 +426,7 @@ List<SettingsModel> get styleSettings => [
       },
     ),
     title: '首页标签页',
-    subtitle: '删除或调换首页标签页',
+    subtitle: '选择显示的标签页并调整顺序',
     leading: const Icon(Icons.toc_outlined),
   ),
   SwitchModel(

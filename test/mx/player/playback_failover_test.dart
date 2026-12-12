@@ -26,7 +26,7 @@ void main() {
       ..finishOpening(buffering: false)
       ..bufferingChanged(true);
     expect(actions, isEmpty);
-    await tester.pump(const Duration(seconds: 11));
+    await tester.pump(const Duration(seconds: 6));
     expect(actions, [PlaybackRecovery.nextLine]);
     failover.setActive(false);
   });
@@ -76,7 +76,7 @@ void main() {
           ..setActive(true)
           ..error('HTTP error 403');
     await tester.pump();
-    failover.error('connection timed out');
+    failover.sourceFailed();
     await tester.pump();
     expect(actions, [PlaybackRecovery.nextLine, PlaybackRecovery.exhausted]);
     failover
@@ -100,9 +100,9 @@ void main() {
           )
           ..reset('room', 1)
           ..setActive(true)
-          ..error('connection timed out');
+          ..sourceFailed();
     await tester.pump();
-    failover.error('connection timed out');
+    failover.sourceFailed();
     expect(actions, [PlaybackRecovery.exhausted]);
   });
 
@@ -157,6 +157,7 @@ void main() {
           PlaybackFailoverController(
               allowSoftware: () => true,
               allowLines: () => true,
+              stallTimeout: const Duration(seconds: 10),
               onRecovery: (action) async => actions.add(action),
             )
             ..reset(1, 2)
@@ -195,7 +196,7 @@ void main() {
           ..setActive(true)
           ..setSeeking(true)
           ..setSeeking(false, buffering: true);
-    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(seconds: 6));
     expect(actions, [PlaybackRecovery.nextLine]);
     failover.setActive(false);
   });
@@ -218,7 +219,7 @@ void main() {
             )
             ..reset(1, 2)
             ..setActive(true)
-            ..error('connection timed out')
+            ..sourceFailed()
             ..error('Could not open codec')
             ..error('Hardware decoder initialization failed');
       expect(actions, [PlaybackRecovery.nextLine]);
@@ -269,6 +270,7 @@ void main() {
             elapsed: () => elapsed,
             allowSoftware: () => true,
             allowLines: () => true,
+            cooldown: const Duration(seconds: 8),
             onRecovery: (action) async => actions.add(action),
           )
           ..reset(1, 2)
@@ -284,5 +286,87 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     failover.error('HTTP error 403 Forbidden');
     expect(actions, [PlaybackRecovery.nextLine, PlaybackRecovery.exhausted]);
+  });
+
+  testWidgets(
+    'short buffer cycles and ongoing playback keep the current line',
+    (
+      tester,
+    ) async {
+      final clock = tester.binding.clock;
+      final started = clock.now();
+      final actions = <PlaybackRecovery>[];
+      final failover =
+          PlaybackFailoverController(
+              elapsed: () => clock.now().difference(started),
+              allowSoftware: () => false,
+              allowLines: () => true,
+              onRecovery: (action) async => actions.add(action),
+            )
+            ..reset('video', 3)
+            ..setActive(true);
+      for (var i = 0; i < 4; i++) {
+        failover.bufferingChanged(true);
+        await tester.pump(const Duration(milliseconds: 650));
+        failover
+          ..bufferingChanged(false)
+          ..advancing();
+      }
+      failover.bufferingChanged(true);
+      await tester.pump(const Duration(seconds: 4));
+      failover.advancing();
+      await tester.pump(const Duration(seconds: 5));
+      expect(actions, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(actions, [PlaybackRecovery.nextLine]);
+      failover.setActive(false);
+    },
+  );
+
+  testWidgets('a read warning cannot reopen a stream while it advances', (
+    tester,
+  ) async {
+    final actions = <PlaybackRecovery>[];
+    final failover =
+        PlaybackFailoverController(
+            allowSoftware: () => false,
+            allowLines: () => true,
+            onRecovery: (action) async => actions.add(action),
+          )
+          ..reset('video', 3)
+          ..setActive(true)
+          ..advancing();
+
+    for (final warning in ['tcp: ffurl_read returned -110', 'HTTP error 503']) {
+      failover.error(warning);
+      await tester.pump(const Duration(milliseconds: 1500));
+      failover.advancing();
+      await tester.pump(const Duration(seconds: 3));
+    }
+    failover.error('tcp: ffurl_read returned 1');
+    await tester.pump(const Duration(seconds: 3));
+    expect(actions, isEmpty);
+    failover.error('connection timed out');
+    await tester.pump(const Duration(seconds: 2));
+    expect(actions, [PlaybackRecovery.nextLine]);
+  });
+
+  testWidgets('single-line buffering does not report exhaustion', (
+    tester,
+  ) async {
+    final actions = <PlaybackRecovery>[];
+    final failover =
+        PlaybackFailoverController(
+            allowSoftware: () => false,
+            allowLines: () => true,
+            onRecovery: (action) async => actions.add(action),
+          )
+          ..reset('video', 1)
+          ..setActive(true)
+          ..bufferingChanged(true);
+    await tester.pump(const Duration(seconds: 10));
+    expect(actions, isEmpty);
+    failover.sourceFailed();
+    expect(actions, [PlaybackRecovery.exhausted]);
   });
 }

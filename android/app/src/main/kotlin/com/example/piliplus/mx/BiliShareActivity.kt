@@ -102,7 +102,13 @@ class BiliShareActivity : Activity() {
             val uri = Uri.parse(match.value.trimEnd(')', ']', '.', ',', '。', '，', '！', '）'))
             if (uri.userInfo != null) continue
             val host = uri.host?.lowercase() ?: continue
-            if (host == "bilibili.com" || host.endsWith(".bilibili.com") || host == "b23.tv") {
+            if (uri.scheme.equals("bilibili", ignoreCase = true)) {
+                if (host == "video" || host == "pgc" || host == "bangumi") {
+                    return uri.buildUpon().scheme("bilibili").build()
+                }
+            } else if (
+                host == "bilibili.com" || host.endsWith(".bilibili.com") || host == "b23.tv"
+            ) {
                 return uri
             }
         }
@@ -111,7 +117,7 @@ class BiliShareActivity : Activity() {
     }
 
     companion object {
-        private val urlPattern = Regex("""https?://[^\s<>"，。！「」]+""", RegexOption.IGNORE_CASE)
+        private val urlPattern = Regex("""(?:https?://|bilibili://)[^\s<>"，。！「」]+""", RegexOption.IGNORE_CASE)
         private val bvPattern = Regex("""\bBV[0-9a-zA-Z]{10}\b""", RegexOption.IGNORE_CASE)
     }
 }

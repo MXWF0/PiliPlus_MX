@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:PiliPlus/http/api.dart';
-import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
+import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/mx/config/navigation_order.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:collection/collection.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +26,7 @@ class HomeController extends GetxController
   bool enableSearchWord = Pref.enableSearchWord;
   late final RxString defaultSearch = ''.obs;
   late int lateCheckSearchAt = 0;
+  final _searchRevision = MxConfigBus.instance.revision(.search);
 
   ScrollOrRefreshMixin get controller => tabs[tabController.index].ctr();
 
@@ -40,6 +40,7 @@ class HomeController extends GetxController
     super.onInit();
 
     _configureTopBar();
+    _searchRevision.addListener(_onSearchModeChanged);
 
     if (enableSearchWord) {
       lateCheckSearchAt = DateTime.now().millisecondsSinceEpoch;
@@ -93,19 +94,23 @@ class HomeController extends GetxController
 
   @override
   void dispose() {
+    _searchRevision.removeListener(_onSearchModeChanged);
     tabController.dispose();
     super.dispose();
   }
 
+  void _onSearchModeChanged() {
+    if (!enableSearchWord) return;
+    defaultSearch.value = '';
+    querySearchDefault();
+  }
+
   Future<void> querySearchDefault() async {
+    final revision = _searchRevision.value;
     try {
-      final res = await Request().get(
-        Api.searchDefault,
-        queryParameters: await WbiSign.makSign({'web_location': 333.1365}),
-      );
-      if (res.data['code'] == 0) {
-        defaultSearch.value = res.data['data']?['name'] ?? '';
-        // defaultSearch.value = res.data['data']?['show_name'] ?? '';
+      final word = await SearchHttp.searchDefault();
+      if (word != null && revision == _searchRevision.value) {
+        defaultSearch.value = word;
       }
     } catch (_) {}
   }

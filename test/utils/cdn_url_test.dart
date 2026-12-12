@@ -87,4 +87,15 @@ void main() {
     expect(VideoUtils.getCdnUrl([cosov, lookalike, akamai]), akamai);
     expect(VideoUtils.getCdnUrl([cosov, lookalike]), cosov);
   });
+
+  test('automatic alternatives prioritize genuine mirrors and distinct hosts', () {
+    const sameAkamai = '$akamai&token=other';
+    const relayOnMirror =
+        'https://upos-sz-mirrorali.bilivideo.com/upgcxcode/01/video.m4s?os=mcdn';
+    expect(
+      VideoUtils.playbackUrls([mcdn, akamai, sameAkamai, relayOnMirror, cosov]),
+      [akamai, cosov, mcdn, relayOnMirror, sameAkamai],
+    );
+    expect(VideoUtils.playbackUrls([akamai, akamai]), [akamai]);
+  });
 }

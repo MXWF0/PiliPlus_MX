@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:PiliPlus/mx/display/display_options.dart';
+import 'package:PiliPlus/mx/feeds/recommendation_rules.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
 import 'package:PiliPlus/common/widgets/pair.dart';
@@ -289,14 +290,11 @@ abstract final class Pref {
     return CDNService.backupUrl;
   }
 
-  static String get banWordForRecommend =>
-      _setting.get(SettingBoxKey.banWordForRecommend, defaultValue: '');
+  static RecommendationRules get recommendationRules =>
+      RecommendationRules.fromSettings(_setting.get);
 
   static String get banWordForReply =>
       _setting.get(SettingBoxKey.banWordForReply, defaultValue: '');
-
-  static String get banWordForZone =>
-      _setting.get(SettingBoxKey.banWordForZone, defaultValue: '');
 
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
@@ -415,6 +413,9 @@ abstract final class Pref {
 
   static Object? get fullscreenBottomControls =>
       _setting.get(SettingBoxKey.fullscreenBottomControls);
+
+  static Object? get fullscreenControlPositions =>
+      _setting.get(SettingBoxKey.fullscreenControlPositions);
 
   static Object? get fullscreenQuickActions =>
       _setting.get(SettingBoxKey.fullscreenQuickActions);
@@ -555,6 +556,8 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.preInitPlayer, defaultValue: false);
   static bool get nextEpisodePrefetch =>
       _setting.get(SettingBoxKey.nextEpisodePrefetch, defaultValue: false);
+  static bool get watchLaterVideoTouch =>
+      _setting.get(SettingBoxKey.watchLaterVideoTouch, defaultValue: false);
   static bool get adaptiveVideoRefresh =>
       _setting.get(SettingBoxKey.adaptiveVideoRefresh, defaultValue: true);
   static List<String> get danmakuVariantRules => (_setting.get(
@@ -571,6 +574,9 @@ abstract final class Pref {
 
   static bool get searchSuggestion =>
       _setting.get(SettingBoxKey.searchSuggestion, defaultValue: true);
+
+  static bool get anonymousSearch =>
+      _setting.get(SettingBoxKey.anonymousSearch, defaultValue: false);
 
   static bool get showDecorate =>
       _setting.get(SettingBoxKey.showDecorate, defaultValue: true);
@@ -725,23 +731,6 @@ abstract final class Pref {
 
   static bool get disableAudioCDN =>
       _setting.get(SettingBoxKey.disableAudioCDN, defaultValue: false);
-
-  static int get minDurationForRcmd =>
-      _setting.get(SettingBoxKey.minDurationForRcmd, defaultValue: 0);
-
-  static int get minPlayForRcmd =>
-      _setting.get(SettingBoxKey.minPlayForRcmd, defaultValue: 0);
-
-  static int get minLikeRatioForRecommend =>
-      _setting.get(SettingBoxKey.minLikeRatioForRecommend, defaultValue: 0);
-
-  static bool get exemptFilterForFollowed =>
-      _setting.get(SettingBoxKey.exemptFilterForFollowed, defaultValue: true);
-
-  static bool get applyFilterToRelatedVideos => _setting.get(
-    SettingBoxKey.applyFilterToRelatedVideos,
-    defaultValue: true,
-  );
 
   static bool get enableBackgroundPlay =>
       _setting.get(SettingBoxKey.enableBackgroundPlay, defaultValue: true);

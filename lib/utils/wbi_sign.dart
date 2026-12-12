@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:crypto/crypto.dart';
@@ -79,7 +80,10 @@ abstract final class WbiSign {
   }
 
   static Future<String> _getWbiKeys(DateTime date) async {
-    final resp = await Request().get(Api.userInfo);
+    final resp = await Request().get(
+      Api.userInfo,
+      options: Options(extra: {'account': const NoAccount()}),
+    );
     if (resp.data case {
       'data': {
         'wbi_img': {'img_url': final String image, 'sub_url': final String sub},

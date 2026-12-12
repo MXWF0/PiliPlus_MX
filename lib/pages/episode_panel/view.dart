@@ -365,7 +365,7 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   @override
   Widget buildPage() {
-    final child = Column(
+    return Column(
       children: [
         _buildToolbar(),
         if (_hasSections)
@@ -380,10 +380,6 @@ class _EpisodePanelState extends State<EpisodePanel>
         Expanded(child: enableSlide ? slideList() : buildList()),
       ],
     );
-    if (!_isSidePanel) {
-      return ColoredBox(color: colorScheme.surface, child: child);
-    }
-    return child;
   }
 
   @override

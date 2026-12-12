@@ -131,7 +131,6 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                               });
                             }
                           },
-                          leading: const Icon(Icons.flashlight_on_outlined),
                           title: Text('主题模式', style: titleStyle),
                           subtitle: Obx(
                             () => Text(
@@ -146,7 +145,6 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                           Obx(
                             () => PopupListTile<AppPaletteStyle>(
                               enabled: !ctr.dynamicColor.value,
-                              leading: const Icon(Icons.palette_outlined),
                               title: const Text('调色板风格'),
                               value: () => (
                                 _paletteStyle,
@@ -203,7 +201,6 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                           SetSwitchItem(
                             title: '柔和动态色',
                             subtitle: '降低主题强调色饱和度，保持原亮度',
-                            leading: const Icon(Icons.tonality),
                             setKey: SettingBoxKey.softDynamicColors,
                             onChanged: (_) => Get.updateMyAppTheme(),
                           ),
@@ -214,7 +211,6 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                           SetSwitchItem(
                             title: '高级材质',
                             subtitle: '浮层背景模糊与半透明主题色',
-                            leading: const Icon(Icons.blur_on),
                             setKey: SettingBoxKey.advancedMaterials,
                             onChanged: (val) {
                               ctr.advancedMaterials.value = val;

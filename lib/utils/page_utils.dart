@@ -18,6 +18,7 @@ import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
@@ -477,9 +478,12 @@ abstract final class PageUtils {
   static Future<void>? showVideoBottomSheet(
     BuildContext context, {
     required Widget child,
+    double landscapeWidthFactor = 0.5,
     ValueGetter<EdgeInsets>? padding,
     double maxWidth = 500,
     bool fitContent = false,
+    bool useSharedSurface = false,
+    ThemeData? panelTheme,
   }) {
     if (!context.mounted) {
       return null;
@@ -488,11 +492,20 @@ abstract final class PageUtils {
       PublishRoute(
         pageBuilder: (context, animation, secondaryAnimation) {
           final isPortrait = MediaQuery.isPortraitOf(context);
+          final panel = useSharedSurface
+              ? Builder(
+                  builder: (context) =>
+                      WeekoSheetSurface.material(context, child: child),
+                )
+              : child;
+          final themedPanel = panelTheme == null
+              ? panel
+              : Theme(data: panelTheme, child: panel);
           return SafeArea(
             bottom: !isPortrait,
             child: CustomFractionallySizedBox(
               maxWidth: maxWidth,
-              widthFactor: isPortrait ? 1.0 : 0.5,
+                widthFactor: isPortrait ? 1.0 : landscapeWidthFactor,
               heightFactor: isPortrait ? 0.7 : 1.0,
               alignment: isPortrait ? .bottomCenter : .centerRight,
               child: Padding(
@@ -500,9 +513,12 @@ abstract final class PageUtils {
                 child: fitContent
                     ? Align(
                         alignment: isPortrait ? .bottomCenter : .center,
-                        child: SizedBox(width: double.infinity, child: child),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: themedPanel,
+                        ),
                       )
-                    : child,
+                    : themedPanel,
               ),
             ),
           );

@@ -14,4 +14,5 @@ enum BottomControlType {
   qa,
   aiTranslate,
   sendDanmaku,
+  screenshot,
 }
