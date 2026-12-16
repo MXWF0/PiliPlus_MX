@@ -212,6 +212,7 @@ void main() {
     tester,
   ) async {
     GStorage.setting = await Hive.openBox('setting', bytes: Uint8List(0));
+    GStorage.localCache = await Hive.openBox('localCache', bytes: Uint8List(0));
     addTearDown(Hive.close);
     expect(Pref.recommendationRules.showShortcut, isFalse);
     await tester.pumpWidget(

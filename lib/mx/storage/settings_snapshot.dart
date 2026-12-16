@@ -24,6 +24,18 @@ Map<String, dynamic> readSettingsBox(Object? value, String name) {
     RecommendationRules.fromSettings((key) => value[key]);
     for (final entry in value.entries) {
       final valid = switch (entry.key) {
+        SettingBoxKey.homeRefreshCount => switch (entry.value) {
+          final int count => count >= 0 && count <= 40 && count.isEven,
+          _ => false,
+        },
+        SettingBoxKey.legacyHomeVideoMenuActions ||
+        SettingBoxKey.homeVideoMenuActions => switch (entry.value) {
+          null => true,
+          final List names => names.every((name) => name is String),
+          _ => false,
+        },
+        SettingBoxKey.hideBvid ||
+        SettingBoxKey.hideAvid ||
         SettingBoxKey.nextEpisodePrefetch ||
         SettingBoxKey.anonymousSearch ||
         SettingBoxKey.watchLaterVideoTouch ||

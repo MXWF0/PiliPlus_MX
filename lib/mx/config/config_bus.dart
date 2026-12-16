@@ -38,6 +38,8 @@ class MxConfigBus {
     SettingBoxKey.tabBarSort ||
     SettingBoxKey.mainTabBarView => .navigation,
     SettingBoxKey.showRefreshFAB ||
+    SettingBoxKey.homeRefreshCount ||
+    SettingBoxKey.legacyHomeVideoMenuActions ||
     SettingBoxKey.homeVideoMenuActions ||
     SettingBoxKey.dynamicsWaterfallFlow ||
     SettingBoxKey.dynamicsShowAllFollowedUp ||
@@ -66,6 +68,8 @@ class MxConfigBus {
     SettingBoxKey.enableSystemProxy ||
     SettingBoxKey.systemProxyHost ||
     SettingBoxKey.systemProxyPort => .network,
+    SettingBoxKey.hideBvid ||
+    SettingBoxKey.hideAvid ||
     SettingBoxKey.autoSoftwareDecode ||
     SettingBoxKey.autoPlaybackLine ||
     SettingBoxKey.nextEpisodePrefetch ||

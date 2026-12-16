@@ -279,6 +279,15 @@ void main() {
       await duplicateGesture.up();
       await tester.pumpAndSettle();
       expect(find.text('2/2'), findsOneWidget);
+      final active = tester
+          .widgetList<HeroMode>(
+            find.descendant(
+              of: find.byType(GalleryViewer),
+              matching: find.byType(HeroMode),
+            ),
+          )
+          .where((mode) => mode.enabled);
+      expect((active.single.child as Hero).tag, '${longImage.path}grid1');
       await tester.drag(
         find.byType(GalleryViewer),
         const Offset(0, 800),

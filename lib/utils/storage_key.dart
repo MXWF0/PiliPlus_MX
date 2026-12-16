@@ -53,7 +53,11 @@ abstract final class SettingBoxKey {
       continuePlayInBackground = 'continuePlayInBackground',
       appRcmd = 'appRcmd',
       rcmdSource = 'rcmdSource',
-      homeVideoMenuActions = 'homeVideoMenuActions',
+      homeRefreshCount = 'homeRefreshCount',
+      hideBvid = 'hideBvid',
+      hideAvid = 'hideAvid',
+      legacyHomeVideoMenuActions = 'homeVideoMenuActions',
+      homeVideoMenuActions = 'orderedHomeVideoMenuActions',
       enableSaveLastData = 'enableSaveLastData',
       minDurationForRcmd = 'minDurationForRcmd',
       minPlayForRcmd = 'minPlayForRcmd',
@@ -300,6 +304,7 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
+      settingUsage = 'settingUsage',
       recommendationSnapshot = 'recommendationSnapshot',
       timeStamp = 'timeStamp';
 }

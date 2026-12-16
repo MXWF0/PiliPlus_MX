@@ -17,6 +17,7 @@
 
 import 'dart:async';
 import 'dart:io' show File, Platform;
+import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -84,6 +85,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   late Size _containerSize;
   late final int _quality;
   late final RxInt _currIndex;
+  final _decoded = <int>{};
   EdgeInsets? _padding;
 
   late bool _hasInit = false;
@@ -431,63 +433,66 @@ class _GalleryViewerState extends State<GalleryViewer>
           }
         };
 
+  // Match the viewer's initial scale, including its width cap on long images.
+  Size _previewSize(Size image, bool long) =>
+      long && image.height > _containerSize.height
+      ? image * (math.min(_containerSize.width, 650.0) / image.width)
+      : applyBoxFit(BoxFit.scaleDown, image, _containerSize).destination;
+
   Widget _heroFlightShuttleBuilder(
     BuildContext flightContext,
     Animation<double> animation,
     HeroFlightDirection flightDirection,
     BuildContext fromHeroContext,
     BuildContext toHeroContext,
-    SourceModel item,
+    int index,
   ) {
-    final previewImageProvider = item.previewImageProvider;
-    final imageWidth = item.width;
-    final imageHeight = item.height;
-    if (previewImageProvider != null &&
-        imageWidth != null &&
-        imageHeight != null) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          final boxRatio = size.width / size.height;
-          final imageRatio = imageWidth / imageHeight;
-          final coverSize = imageRatio > boxRatio
-              ? Size(size.height * imageRatio, size.height)
-              : Size(size.width, size.width / imageRatio);
-          final containSize = imageRatio > boxRatio
-              ? Size(size.width, size.width / imageRatio)
-              : Size(size.height * imageRatio, size.height);
-          return AnimatedBuilder(
-            animation: animation,
-            child: fw.Image(
-              image: previewImageProvider,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.low,
-              gaplessPlayback: true,
+    final item = widget.sources[index];
+    final preview = item.previewImageProvider;
+    final width = item.width;
+    final height = item.height;
+    if (preview != null && width != null && height != null) {
+      final returning = flightDirection == HeroFlightDirection.pop;
+      final thumb = returning ? toHeroContext : fromHeroContext;
+      final thumbSize = (thumb.findRenderObject() as RenderBox).size;
+      final imageSize = Size(width.toDouble(), height.toDouble());
+      // Interpolate two fixed image sizes. Re-fitting to the moving Hero
+      // frame causes a size jump when it crosses the image aspect ratio.
+      final cover =
+          imageSize *
+          math.max(thumbSize.width / width, thumbSize.height / height);
+      final expanded = _previewSize(imageSize, item.isLongPic);
+      final endSize =
+          expanded * (returning ? 1 - .75 * _animateController.value : 1.0);
+      final provider = returning && _decoded.contains(index)
+          ? CachedNetworkImageProvider(_getActualUrl(item.url))
+          : preview;
+      return AnimatedBuilder(
+        animation: animation,
+        child: fw.Image(
+          image: provider,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+        ),
+        builder: (context, child) {
+          final size = Size.lerp(cover, endSize, animation.value)!;
+          return ClipRRect(
+            borderRadius: BorderRadius.lerp(
+              item.heroBorderRadius ?? BorderRadius.zero,
+              BorderRadius.zero,
+              animation.value,
+            )!,
+            child: OverflowBox(
+              alignment: item.isLongPic
+                  ? Alignment.topCenter
+                  : Alignment.center,
+              minWidth: size.width,
+              maxWidth: size.width,
+              minHeight: size.height,
+              maxHeight: size.height,
+              child: child,
             ),
-            builder: (context, child) {
-              final contentSize = Size.lerp(
-                coverSize,
-                containSize,
-                animation.value,
-              )!;
-              return ClipRRect(
-                borderRadius: BorderRadius.lerp(
-                  item.heroBorderRadius ?? BorderRadius.zero,
-                  BorderRadius.zero,
-                  animation.value,
-                )!,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.center,
-                    minWidth: contentSize.width,
-                    maxWidth: contentSize.width,
-                    minHeight: contentSize.height,
-                    maxHeight: contentSize.height,
-                    child: child,
-                  ),
-                ),
-              );
-            },
           );
         },
       );
@@ -569,6 +574,7 @@ class _GalleryViewerState extends State<GalleryViewer>
           onChangePage: _onChangePage,
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
             if (wasSynchronouslyLoaded || frame != null) {
+              _decoded.add(index);
               return child;
             }
             if (widget.quality == _quality &&
@@ -586,11 +592,29 @@ class _GalleryViewerState extends State<GalleryViewer>
                 );
             // The decoded viewer and the preview may have different bounds.
             // Paint only one of them, including during the first-frame handoff.
-            return fw.Image(
+            final preview = fw.Image(
               image: previewProvider,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.low,
               gaplessPlayback: true,
+            );
+            if (!widget.indexedHeroTags ||
+                (item.width ?? 0) <= 1 ||
+                (item.height ?? 0) <= 1) {
+              return preview;
+            }
+            final size = Size(item.width!.toDouble(), item.height!.toDouble());
+            final long = isLongPic && size.height > _containerSize.height;
+            final bounds = _previewSize(size, isLongPic);
+            return ClipRect(
+              child: OverflowBox(
+                alignment: long ? Alignment.topCenter : Alignment.center,
+                minWidth: bounds.width,
+                maxWidth: bounds.width,
+                minHeight: bounds.height,
+                maxHeight: bounds.height,
+                child: preview,
+              ),
             );
           },
           loadingBuilder: loadingBuilder,
@@ -598,7 +622,7 @@ class _GalleryViewerState extends State<GalleryViewer>
           onDragUpdate: _onDragUpdate,
           onDragEnd: _onDragEnd,
         );
-        if (isLongPic) {
+        if (isLongPic && !widget.indexedHeroTags) {
           return child;
         }
       case SourceType.livePhoto:
@@ -627,11 +651,17 @@ class _GalleryViewerState extends State<GalleryViewer>
         );
     }
     if (widget.indexedHeroTags &&
-        item.sourceType == SourceType.networkImage &&
-        item.previewImageProvider == null) {
+        (widget.tag.isEmpty ||
+            item.sourceType == SourceType.networkImage &&
+                (item.previewImageProvider == null ||
+                    (item.width ?? 0) <= 1 ||
+                    (item.height ?? 0) <= 1))) {
       return child;
     }
-    return Hero(
+    final hero = Hero(
+      createRectTween: widget.indexedHeroTags
+          ? (begin, end) => RectTween(begin: begin, end: end)
+          : null,
       tag: widget.indexedHeroTags
           ? '${item.url}${widget.tag}$index'
           : '${item.url}${widget.tag}',
@@ -645,10 +675,12 @@ class _GalleryViewerState extends State<GalleryViewer>
                   direction,
                   from,
                   to,
-                  item,
+                  index,
                 ),
       child: child,
     );
+    if (!widget.indexedHeroTags) return hero;
+    return Obx(() => HeroMode(enabled: _currIndex.value == index, child: hero));
   }
 
   static const Duration _kTapDiff = Duration(milliseconds: 300);

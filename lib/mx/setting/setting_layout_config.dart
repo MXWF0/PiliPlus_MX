@@ -70,6 +70,8 @@ const settingLayout = <SettingType, List<MxSettingGroupSpec>>{
     ]),
     MxSettingGroupSpec('详情分P', [
       SettingBoxKey.showRelatedVideo,
+      SettingBoxKey.hideBvid,
+      SettingBoxKey.hideAvid,
       SettingBoxKey.alwaysExpandIntroPanel,
       SettingBoxKey.expandIntroPanelH,
       SettingBoxKey.horizontalSeasonPanel,
@@ -248,6 +250,7 @@ const settingLayout = <SettingType, List<MxSettingGroupSpec>>{
     MxSettingGroupSpec('来源与刷新', [
       'recommendSetting:首页推荐来源',
       'recommendSetting:首页视频菜单',
+      'recommendSetting:下拉刷新视频数量',
       SettingBoxKey.enableSaveLastData,
       SettingBoxKey.savedRcmdTip,
     ]),

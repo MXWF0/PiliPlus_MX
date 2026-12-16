@@ -12,10 +12,12 @@ import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
+import 'package:PiliPlus/pages/video/download_panel/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -58,7 +60,7 @@ class VideoPopupMenu extends StatelessWidget {
     if (isHomeFeed) MxConfigScope.watch(context, .feeds);
     final enabled = isHomeFeed
         ? Pref.homeVideoMenuActions
-        : HomeVideoMenuAction.values.toSet();
+        : HomeVideoMenuAction.values;
     final item = videoItem;
     final bvid = item.bvid;
     final cid = item.cid;
@@ -67,17 +69,17 @@ class VideoPopupMenu extends StatelessWidget {
     final blockName = (ownerName != null && ownerName.isNotEmpty)
         ? ownerName
         : '该 UP 主';
-    final actions = <_VideoCustomAction>[
-      if (bvid != null && bvid.isNotEmpty) ...[
+    final available = <HomeVideoMenuAction?, _VideoCustomAction>{
+      if (bvid != null && bvid.isNotEmpty) ...{
         if (isHomeFeed && enabled.contains(HomeVideoMenuAction.copyLink))
-          _VideoCustomAction(
+          HomeVideoMenuAction.copyLink: _VideoCustomAction(
             HomeVideoMenuAction.copyLink.label,
             const Icon(Icons.link),
             () => Utils.copyText('https://www.bilibili.com/video/$bvid'),
           ),
         if (enabled.contains(HomeVideoMenuAction.watchLater) &&
             Accounts.main.isLogin)
-          _VideoCustomAction(
+          HomeVideoMenuAction.watchLater: _VideoCustomAction(
             isHomeFeed ? HomeVideoMenuAction.watchLater.label : '稍后再看',
             const Icon(MdiIcons.clockTimeEightOutline),
             () => UserHttp.toViewLater(bvid: bvid),
@@ -85,7 +87,7 @@ class VideoPopupMenu extends StatelessWidget {
         if (isHomeFeed &&
             enabled.contains(HomeVideoMenuAction.favorite) &&
             Accounts.main.isLogin)
-          _VideoCustomAction(
+          HomeVideoMenuAction.favorite: _VideoCustomAction(
             HomeVideoMenuAction.favorite.label,
             const Icon(Icons.star_border),
             () {
@@ -109,10 +111,26 @@ class VideoPopupMenu extends StatelessWidget {
               );
             },
           ),
+        if (isHomeFeed && enabled.contains(HomeVideoMenuAction.share))
+          HomeVideoMenuAction.share: _VideoCustomAction(
+            HomeVideoMenuAction.share.label,
+            const Icon(Icons.share_outlined),
+            () => ShareUtils.shareText(
+              '${item.title} '
+              '${ownerName == null || ownerName.isEmpty ? '' : 'UP主: $ownerName - '}'
+              'https://www.bilibili.com/video/$bvid',
+            ),
+          ),
+        if (isHomeFeed && enabled.contains(HomeVideoMenuAction.download))
+          HomeVideoMenuAction.download: _VideoCustomAction(
+            HomeVideoMenuAction.download.label,
+            const Icon(Icons.download_outlined),
+            () => DownloadPanel.fromHome(context, bvid),
+          ),
         if (enabled.contains(HomeVideoMenuAction.aiSummary) &&
             cid != null &&
             Pref.enableAi)
-          _VideoCustomAction(
+          HomeVideoMenuAction.aiSummary: _VideoCustomAction(
             'AI总结',
             const Icon(CustomIcons.ai_circle),
             () async {
@@ -139,17 +157,17 @@ class VideoPopupMenu extends StatelessWidget {
               }
             },
           ),
-      ],
-      if (videoItem is! SpaceArchiveItem) ...[
+      },
+      if (videoItem is! SpaceArchiveItem) ...{
         if (!isHomeFeed && mid != null && mid > 0)
-          _VideoCustomAction(
+          null: _VideoCustomAction(
             '访问主页',
             const Icon(MdiIcons.accountCircleOutline),
             () => Get.toNamed('/member?mid=$mid'),
           ),
         if (enabled.contains(HomeVideoMenuAction.dislike) &&
             (item is RcmdVideoItemAppModel || bvid != null && bvid.isNotEmpty))
-          _VideoCustomAction(
+          HomeVideoMenuAction.dislike: _VideoCustomAction(
             '不感兴趣',
             const Icon(MdiIcons.thumbDownOutline),
             () {
@@ -334,7 +352,7 @@ class VideoPopupMenu extends StatelessWidget {
         if (mid != null &&
             mid > 0 &&
             enabled.contains(HomeVideoMenuAction.block))
-          _VideoCustomAction(
+          HomeVideoMenuAction.block: _VideoCustomAction(
             '拉黑：$blockName',
             const Icon(MdiIcons.cancel),
             destructive: true,
@@ -407,8 +425,11 @@ class VideoPopupMenu extends StatelessWidget {
               },
             ),
           ),
-      ],
-    ];
+      },
+    };
+    final actions = isHomeFeed
+        ? [for (final action in enabled) ?available[action]]
+        : available.values.toList();
     if (actions.isEmpty) {
       return const SizedBox.shrink();
     }

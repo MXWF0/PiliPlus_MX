@@ -651,13 +651,42 @@ void main() {
     );
 
     final button = find.byIcon(Icons.more_vert_outlined);
+    await GStorage.putSetting(SettingBoxKey.legacyHomeVideoMenuActions, [
+      'watchLater',
+      'favorite',
+      'aiSummary',
+      'dislike',
+      'block',
+      'copyLink',
+    ]);
+    addTearDown(
+      () => GStorage.setting.delete(SettingBoxKey.legacyHomeVideoMenuActions),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
+    expect(find.text('分享'), findsOneWidget);
+    expect(find.text('缓存'), findsOneWidget);
     expect(find.text('复制链接'), findsOneWidget);
     expect(find.text('加入稍后再看'), findsOneWidget);
     expect(find.text('加入收藏'), findsOneWidget);
     expect(find.text('访问主页'), findsNothing);
     expect(find.text('不感兴趣'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await GStorage.putSetting(SettingBoxKey.homeVideoMenuActions, [
+      'download',
+      'favorite',
+      'share',
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final favorite = tester.getCenter(find.text('加入收藏')).dy;
+    expect(tester.getCenter(find.text('缓存')).dy, lessThan(favorite));
+    expect(tester.getCenter(find.text('分享')).dy, greaterThan(favorite));
+    expect(find.text('复制链接'), findsNothing);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
@@ -668,6 +697,8 @@ void main() {
     expect(find.text('复制链接'), findsOneWidget);
     expect(find.text('加入稍后再看'), findsNothing);
     expect(find.text('加入收藏'), findsNothing);
+    expect(find.text('分享'), findsNothing);
+    expect(find.text('缓存'), findsNothing);
     expect(find.text('不感兴趣'), findsNothing);
     expect(find.text('拉黑：测试UP主'), findsNothing);
     await tester.tapAt(const Offset(10, 10));

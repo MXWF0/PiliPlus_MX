@@ -299,12 +299,34 @@ abstract final class Pref {
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
 
-  static Set<HomeVideoMenuAction> get homeVideoMenuActions {
+  static bool get hideBvid =>
+      _setting.get(SettingBoxKey.hideBvid, defaultValue: false);
+
+  static bool get hideAvid =>
+      _setting.get(SettingBoxKey.hideAvid, defaultValue: false);
+
+  // Zero keeps the recommendation source's original batch size.
+  static int get homeRefreshCount =>
+      _setting.get(SettingBoxKey.homeRefreshCount, defaultValue: 0);
+
+  static List<HomeVideoMenuAction> get homeVideoMenuActions {
     final saved = _setting.get(SettingBoxKey.homeVideoMenuActions) as List?;
-    return {
-      for (final action in HomeVideoMenuAction.values)
-        if (saved == null || saved.contains(action.name)) action,
-    };
+    if (saved == null) {
+      // Before 2.3.4 the stored order was the order of checkbox taps.
+      final legacy =
+          _setting.get(SettingBoxKey.legacyHomeVideoMenuActions) as List?;
+      if (legacy == null) return HomeVideoMenuAction.values;
+      if (legacy.isEmpty) return const [];
+      return [
+        for (final action in HomeVideoMenuAction.values)
+          if (legacy.contains(action.name) ||
+              action == .share ||
+              action == .download)
+            action,
+      ];
+    }
+    final actions = HomeVideoMenuAction.values.asNameMap();
+    return saved.map((name) => actions[name]).nonNulls.toSet().toList();
   }
 
   /// 首页推荐来源。新键优先，旧版本只存了 [appRcmd] 布尔值，按原语义映射。

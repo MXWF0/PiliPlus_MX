@@ -49,14 +49,14 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('223 catalogue keys are unique and all current models are grouped', () {
+  test('226 catalogue keys are unique and all current models are grouped', () {
     expect(settingLayout, hasLength(9));
     final declaredKeys = settingLayout.values
         .expand((groups) => groups)
         .expand((group) => group.keys)
         .toList();
-    expect(declaredKeys, hasLength(223));
-    expect(declaredKeys.toSet(), hasLength(223));
+    expect(declaredKeys, hasLength(226));
+    expect(declaredKeys.toSet(), hasLength(226));
 
     for (final (type, items) in models.entries.map((e) => (e.key, e.value))) {
       final grouped = groupSettings(type, items);
@@ -133,6 +133,10 @@ void main() {
     expect(keys('120'), contains('displayModeSetting:设置'));
     expect(keys('mpv 时长'), contains('videoSetting:缓冲时长'));
     expect(keys('清缓存').first, clearCacheKey);
+    expect(keys('隐藏BV号'), contains(SettingBoxKey.hideBvid));
+    expect(keys('AV号'), contains(SettingBoxKey.hideAvid));
+    expect(keys('首页 双数'), contains('recommendSetting:下拉刷新视频数量'));
+    expect(keys('三点 缓存'), contains('recommendSetting:首页视频菜单'));
     expect(keys('webdav 导出'), contains('webdavSetting:备份设置'));
     expect(keys('备份 登录'), contains('about:导入/导出登录信息'));
     expect(keys('检查更新'), contains('about:检查 MX 版更新'));
@@ -473,6 +477,38 @@ void main() {
     expect(find.byType(PopupMenuButton<String>), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('frequent rows rank before more recent single taps', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(406, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => GStorage.localCache.delete(LocalCacheKey.settingUsage));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              MxSettingUsage(SettingBoxKey.hideBvid, child: Text('BV')),
+              MxSettingUsage(SettingBoxKey.hideAvid, child: Text('AV')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('BV'));
+    await tester.tap(find.text('BV'));
+    await tester.tap(find.text('AV'));
+    await tester.pumpWidget(const MaterialApp(home: SettingPage()));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('隐藏 BV 号')).dx,
+      lessThan(tester.getTopLeft(find.text('隐藏 AV 号')).dx),
+    );
+    expect(find.text('主题配色'), findsOneWidget);
   });
 
   testWidgets('phone home has two shortcut rows and compact categories', (

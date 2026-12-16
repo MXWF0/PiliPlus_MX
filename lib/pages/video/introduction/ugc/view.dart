@@ -21,6 +21,7 @@ import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/staff.dart';
 import 'package:PiliPlus/models_new/video/video_detail/stat.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
+import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
@@ -42,6 +43,7 @@ import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -93,6 +95,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
 
   @override
   Widget build(BuildContext context) {
+    MxConfigScope.watch(context, .player);
     final isPortrait = widget.isPortrait;
     final isHorizontal = !isPortrait && widget.isHorizontal;
     return SliverPadding(
@@ -268,27 +271,31 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   }
 
   List<Widget> _infos(VideoDetailData videoDetail) => [
-    const SizedBox(height: 8, width: .infinity),
-    Row(
-      spacing: 12,
-      mainAxisSize: .min,
-      children: [
-        GestureDetector(
-          onTap: () => Utils.copyText(introController.bvid),
-          child: Text(
-            introController.bvid,
-            style: TextStyle(fontSize: 14, color: colorScheme.secondary),
-          ),
-        ),
-        GestureDetector(
-          onTap: () => Utils.copyText('av${introController.aid}'),
-          child: Text(
-            'av${introController.aid}',
-            style: TextStyle(fontSize: 14, color: colorScheme.secondary),
-          ),
-        ),
-      ],
-    ),
+    if (!Pref.hideBvid || !Pref.hideAvid) ...[
+      const SizedBox(height: 8, width: .infinity),
+      Row(
+        spacing: 12,
+        mainAxisSize: .min,
+        children: [
+          if (!Pref.hideBvid)
+            GestureDetector(
+              onTap: () => Utils.copyText(introController.bvid),
+              child: Text(
+                introController.bvid,
+                style: TextStyle(fontSize: 14, color: colorScheme.secondary),
+              ),
+            ),
+          if (!Pref.hideAvid)
+            GestureDetector(
+              onTap: () => Utils.copyText('av${introController.aid}'),
+              child: Text(
+                'av${introController.aid}',
+                style: TextStyle(fontSize: 14, color: colorScheme.secondary),
+              ),
+            ),
+        ],
+      ),
+    ],
     if (videoDetail.descV2 case final descV2? when descV2.isNotEmpty) ...[
       const SizedBox(height: 8),
       SelectionText.rich(

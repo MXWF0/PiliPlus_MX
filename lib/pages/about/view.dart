@@ -98,8 +98,8 @@ class _AboutPageState extends State<AboutPage> {
         crossAxisAlignment: .stretch,
         children: [
           for (final row in rows)
-            if (row.key == ValueKey(widget.highlightKey))
-              MxSettingHighlight(child: row)
+            if (row.key case ValueKey<String>(:final value))
+              mxSettingTarget(widget.highlightKey, value, row)
             else
               row,
         ],

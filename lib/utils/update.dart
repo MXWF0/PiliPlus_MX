@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show HttpHeaders, Platform;
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
@@ -13,6 +13,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:html/parser.dart' as html;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class Update {
@@ -96,30 +97,92 @@ abstract final class Update {
     return selected;
   }
 
-  static Future<Map<String, dynamic>?> fetchMxRelease(Dio client) async {
-    final res = await client.get<Object?>(
-      Api.mxReleases,
+  static Future<Map<String, dynamic>?> fetchMxRelease(
+    Dio client, {
+    String currentVersion = BuildConfig.versionName,
+  }) async {
+    const anonymous = {'account': NoAccount()};
+    try {
+      final res = await client.get<Object?>(
+        Api.mxReleases,
+        options: Options(
+          headers: {
+            'user-agent': BrowserUa.mob,
+            'accept': 'application/vnd.github+json',
+          },
+          followRedirects: false,
+          extra: anonymous,
+        ),
+      );
+      return latestMxRelease(res.data, currentVersion: currentVersion);
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+      debugPrint('MX releases API unavailable: $error');
+    } on FormatException catch (error) {
+      debugPrint('Invalid MX releases API response: $error');
+    }
+
+    // The public website remains available when the API quota is exhausted.
+    const releases = '${Constants.mxSourceCodeUrl}/releases';
+    final latest = await client.get<String>(
+      '$releases/latest',
       options: Options(
-        headers: {
-          'user-agent': BrowserUa.mob,
-          'accept': 'application/vnd.github+json',
-        },
+        responseType: ResponseType.plain,
         followRedirects: false,
-        extra: {'account': const NoAccount()},
+        validateStatus: (status) => status == 302,
+        extra: anonymous,
       ),
     );
-    return latestMxRelease(
-      res.data,
-      currentVersion: BuildConfig.versionName,
+    const prefix = '$releases/tag/';
+    final location = latest.headers.value(HttpHeaders.locationHeader);
+    if (location == null || !location.startsWith(prefix)) {
+      throw const FormatException('Unexpected MX release location');
+    }
+    final tag = location.substring(prefix.length);
+    final version = _version(tag);
+    if (version == null) throw const FormatException('Invalid MX release tag');
+    final installed = _version(currentVersion);
+    if (installed != null && _compareVersions(version, installed) <= 0) {
+      return null;
+    }
+    final assetsPage = await client.get<String>(
+      '$releases/expanded_assets/$tag',
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: false,
+        extra: anonymous,
+      ),
     );
+    final assets = [
+      for (final a
+          in html.parseFragment(assetsPage.data).querySelectorAll('a[href]'))
+        if (a.attributes['href'] case final path?
+            when path.startsWith(
+              '/${Constants.mxRepository}/releases/download/$tag/',
+            ))
+          <String, dynamic>{
+            'name': Uri.parse(path).pathSegments.last,
+            'browser_download_url': 'https://github.com$path',
+          },
+    ];
+    final release = latestMxRelease([
+      <String, dynamic>{
+        'draft': false,
+        'prerelease': false,
+        'tag_name': tag,
+        'assets': assets,
+      },
+    ], currentVersion: currentVersion);
+    if (release == null) throw const FormatException('Missing MX release APK');
+    return release;
   }
 
   // 检查 MX 分支更新
   static Future<void> checkUpdate([bool isAuto = true]) async {
     if (kDebugMode) return;
-    SmartDialog.dismiss();
+    if (!isAuto) SmartDialog.showToast('正在检查 MX 版更新…');
     try {
-      final data = await fetchMxRelease(Request.dio);
+      final data = await fetchMxRelease(Request.http11Dio);
       if (data == null) {
         if (!isAuto) SmartDialog.showToast('暂无更新的 MX 版');
       } else {

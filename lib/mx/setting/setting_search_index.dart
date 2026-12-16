@@ -299,6 +299,10 @@ class MxSettingSearchIndex {
                 ?item.subtitle,
                 if (type == .recommendSetting && item is WidgetSettingModel)
                   '首页 个性推荐筛选 推荐流 通用过滤',
+                if (item.title == '首页视频菜单') '三点 更多 收藏 分享 离线缓存 稍后再看 排序 自定义',
+                if (item.title == '下拉刷新视频数量') '首页 下滑刷新 推荐数量 条数 双数 偶数',
+                if (item.title == '隐藏 BV 号') 'BV号 隐藏BV号 BVID 视频编号',
+                if (item.title == '隐藏 AV 号') 'AV号 隐藏AV号 AVID 视频编号',
                 if (item.title == '最低播放量') '播放次数 播放数',
                 if (item.title == '最近发布') '发布时间',
                 if (item.title == '去个性化搜索') '匿名搜索 游客搜索 隐私 偏好 未登录',

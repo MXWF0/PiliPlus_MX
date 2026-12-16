@@ -3,7 +3,7 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/mx/feeds/recommendation_rules_sheet.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
-import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -22,13 +22,13 @@ List<SettingsModel> get recommendSettings => [
   ),
   NormalModel(
     title: '首页视频菜单',
-    subtitle: '选择视频右下角菜单显示的操作',
+    subtitle: '勾选并拖动排序，调整视频右下角的三点菜单',
     leading: const Icon(Icons.more_vert),
     onTap: (context, _) async {
-      final actions = await showDialog<Set<HomeVideoMenuAction>>(
+      final actions = await showDialog<List<HomeVideoMenuAction>>(
         context: context,
-        builder: (context) => MultiSelectDialog<HomeVideoMenuAction>(
-          title: '首页视频菜单',
+        builder: (context) => OrderedMultiSelectDialog<HomeVideoMenuAction>(
+          title: const Text('首页视频菜单'),
           initValues: Pref.homeVideoMenuActions,
           values: {
             for (final action in HomeVideoMenuAction.values)
@@ -41,6 +41,29 @@ List<SettingsModel> get recommendSettings => [
           SettingBoxKey.homeVideoMenuActions,
           actions.map((action) => action.name).toList(),
         );
+      }
+    },
+  ),
+  NormalModel(
+    title: '下拉刷新视频数量',
+    getSubtitle: () => Pref.homeRefreshCount == 0
+        ? '跟随推荐来源'
+        : '每次新增 ${Pref.homeRefreshCount} 条，筛选后不足时按实际数量显示',
+    onTap: (context, refresh) async {
+      final count = await showDialog<int>(
+        context: context,
+        builder: (context) => SelectDialog<int>(
+          title: '下拉刷新视频数量',
+          value: Pref.homeRefreshCount,
+          values: [
+            (0, '跟随推荐来源'),
+            for (var n = 2; n <= 40; n += 2) (n, '$n 条'),
+          ],
+        ),
+      );
+      if (count != null) {
+        await GStorage.putSetting(SettingBoxKey.homeRefreshCount, count);
+        refresh();
       }
     },
   ),

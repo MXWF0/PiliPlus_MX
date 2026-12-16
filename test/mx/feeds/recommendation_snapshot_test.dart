@@ -1,14 +1,21 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/mx/feeds/recommendation_snapshot.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+
+class _Feed extends RcmdController {
+  @override
+  Object? get dataScope => null;
+}
 
 class _Recommendations extends RcmdController {
   @override
@@ -34,6 +41,83 @@ void main() {
   tearDownAll(Hive.close);
   final now = DateTime.utc(2026, 12, 2);
   const scope = '1:1:app';
+
+  test(
+    'pull count spans pages, skipping duplicates and keeping the previous feed',
+    () async {
+      GStorage.localCache = await Hive.openBox(
+        'localCache',
+        bytes: Uint8List(0),
+      );
+      await GStorage.putSetting(SettingBoxKey.homeRefreshCount, 4);
+      addTearDown(
+        () => GStorage.setting.delete(SettingBoxKey.homeRefreshCount),
+      );
+      final pages = [
+        [1, 2],
+        [2, 3, 3, 4],
+        [4, 5, 6, 7],
+      ];
+      Request();
+      Request.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path == '/x/frontend/finger/spi') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  data: {
+                    'code': 0,
+                    'data': {'b_3': 'guest-id', 'b_4': 'guest-id-4'},
+                  },
+                ),
+              );
+              return;
+            }
+            final ids = pages.removeAt(0);
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'code': 0,
+                  'data': {
+                    'items': [
+                      for (final id in ids)
+                        {
+                          'param': '$id',
+                          'title': 'video $id',
+                          'card_goto': 'av',
+                          'can_play': 1,
+                          'cover_left_text_1': '100',
+                          'cover_left_text_2': '10',
+                        },
+                    ],
+                  },
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final controller = _Feed()
+        ..page = 0
+        ..savedRcmdTip = true
+        ..enableSaveLastData = true;
+      addTearDown(controller.onClose);
+      await controller.queryData();
+      await controller.onRefresh();
+      expect(controller.lastRefreshAt, 4);
+      expect(controller.loadingState.value.data!.map((e) => e.aid), [
+        3,
+        4,
+        5,
+        6,
+        1,
+        2,
+      ]);
+      expect(pages, isEmpty);
+    },
+  );
 
   test('snapshots preserve card fields and cap the number of prior items', () {
     final items = [

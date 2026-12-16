@@ -1,10 +1,13 @@
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
+import 'package:PiliPlus/mx/setting/grouped_setting_list.dart';
+import 'package:PiliPlus/mx/setting/setting_layout_config.dart';
 import 'package:PiliPlus/mx/setting/setting_search_index.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/webdav/view.dart';
+import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,7 +52,9 @@ void openSettingResult(MxSettingSearchEntry entry) {
   }
 }
 
-const _shortcuts = <(SettingType, String, String, IconData)>[
+typedef _Shortcut = (SettingType, String, String, IconData);
+
+const _shortcuts = <_Shortcut>[
   (.styleSetting, 'styleSetting:主题模式', '主题配色', Icons.palette_outlined),
   (.styleSetting, 'styleSetting:自定义背景', '自定义背景', Icons.wallpaper_outlined),
   (.videoSetting, 'videoSetting:默认画质', '默认画质', Icons.high_quality_outlined),
@@ -63,13 +68,63 @@ const _shortcuts = <(SettingType, String, String, IconData)>[
   (.about, clearCacheKey, '清除缓存', Icons.cleaning_services_outlined),
 ];
 
-class MxSettingShortcuts extends StatelessWidget {
+class MxSettingShortcuts extends StatefulWidget {
   const MxSettingShortcuts({super.key, required this.onOpen});
 
   final void Function(SettingType type, String key) onOpen;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  State<MxSettingShortcuts> createState() => _MxSettingShortcutsState();
+}
+
+class _MxSettingShortcutsState extends State<MxSettingShortcuts> {
+  late final _changes = GStorage.localCache.watch(
+    key: LocalCacheKey.settingUsage,
+  );
+  late final _entries = {
+    for (final entry in MxSettingSearchIndex({
+      for (final type in settingLayout.keys) type: type.settings,
+    }).entries)
+      if (entry.accountAction == null) entry.key: entry,
+  };
+
+  Iterable<_Shortcut> _ranked() sync* {
+    final recent = MxSettingUsage.recent;
+    final counts = <String, int>{};
+    for (final id in recent) {
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final ids = counts.keys.toList()
+      ..sort((a, b) {
+        final byCount = counts[b]!.compareTo(counts[a]!);
+        return byCount != 0
+            ? byCount
+            : recent.indexOf(a).compareTo(recent.indexOf(b));
+      });
+    final defaults = {for (final shortcut in _shortcuts) shortcut.$2: shortcut};
+    for (final id in ids) {
+      if (defaults.remove(id) case final shortcut?) {
+        yield shortcut;
+      } else if (_entries[id] case final entry?) {
+        final leading = entry.model?.leading;
+        yield (
+          entry.type,
+          id,
+          entry.title,
+          leading is Icon && leading.icon != null ? leading.icon! : Icons.tune,
+        );
+      }
+    }
+    yield* defaults.values;
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _changes,
+    builder: (context, _) => _grid(),
+  );
+
+  Widget _grid() => LayoutBuilder(
     builder: (context, constraints) {
       const labelSize = 13.0;
       final columns =
@@ -97,13 +152,22 @@ class MxSettingShortcuts extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (type, key, label, icon) in _shortcuts)
+              for (final (type, key, label, icon) in _ranked().take(
+                _shortcuts.length,
+              ))
                 SizedBox(
                   width: side,
                   child: WeekoCard(
                     radius: WeekoStyle.smallCardRadius,
                     child: InkWell(
-                      onTap: () => onOpen(type, key),
+                      onTap: () {
+                        final entry = _entries[key];
+                        if (entry != null && entry.route != null) {
+                          openSettingResult(entry);
+                        } else {
+                          widget.onOpen(type, key);
+                        }
+                      },
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           minHeight: WeekoStyle.minActionHeight,

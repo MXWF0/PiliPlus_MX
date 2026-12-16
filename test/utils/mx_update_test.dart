@@ -55,6 +55,73 @@ void main() {
     },
   );
 
+  test(
+    'rate limited API uses the official latest tag and its APK only',
+    () async {
+      final dio = Dio();
+      addTearDown(() => dio.close(force: true));
+      const releases = 'https://github.com/MXWF0/PiliPlus_MX/releases';
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            expect(request.followRedirects, isFalse);
+            switch (request.path) {
+              case Api.mxReleases:
+                handler.reject(
+                  DioException.badResponse(
+                    statusCode: 403,
+                    requestOptions: request,
+                    response: Response(
+                      requestOptions: request,
+                      statusCode: 403,
+                    ),
+                  ),
+                );
+              case '$releases/latest':
+                handler.resolve(
+                  Response(
+                    requestOptions: request,
+                    statusCode: 302,
+                    headers: Headers.fromMap({
+                      'location': ['$releases/tag/v2.3.3'],
+                    }),
+                  ),
+                );
+              case '$releases/expanded_assets/v2.3.3':
+                handler.resolve(
+                  Response(
+                    requestOptions: request,
+                    statusCode: 200,
+                    data: '''
+              <a href="/MXWF0/PiliPlus_MX/releases/download/v2.3.3/PiliPlus_MX_2.3.3.apk">apk</a>
+              <a href="/other/repo/releases/download/v2.3.3/PiliPlus_MX_bad.apk">other</a>
+            ''',
+                  ),
+                );
+              default:
+                fail(request.path);
+            }
+          },
+        ),
+      );
+      final update = await Update.fetchMxRelease(
+        dio,
+        currentVersion: '2.3.2-MX',
+      );
+      expect(update?['assets'], [
+        {
+          'name': 'PiliPlus_MX_2.3.3.apk',
+          'browser_download_url':
+              '$releases/download/v2.3.3/PiliPlus_MX_2.3.3.apk',
+        },
+      ]);
+      expect(
+        await Update.fetchMxRelease(dio, currentVersion: '2.3.4-MX'),
+        isNull,
+      );
+    },
+  );
+
   test('automatic update source is the MX fork', () {
     expect(
       Api.mxReleases,

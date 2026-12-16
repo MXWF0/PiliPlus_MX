@@ -148,16 +148,7 @@ class _ImageGridViewState extends State<ImageGridView> {
         ),
       );
     });
-    final item = widget.picArr[index];
-    final reduceImageMotion =
-        !item.isLivePhoto && MediaQuery.disableAnimationsOf(context);
-    final canFly =
-        !item.isLongPic &&
-        (item.isLivePhoto ||
-            (!reduceImageMotion &&
-                (_loadedImages[index]?.url == item.url &&
-                    item.width > 1 &&
-                    item.height > 1)));
+    final reduceImageMotion = MediaQuery.disableAnimationsOf(context);
     if (ImageGridView.horizontalPreview &&
         !widget.fullScreen &&
         Get.currentRoute.startsWith(ImageGridView._regex) &&
@@ -180,8 +171,8 @@ class _ImageGridViewState extends State<ImageGridView> {
     PageUtils.imageView(
       initialPage: index,
       imgList: imgList,
-      tag: canFly ? _heroTag : '',
-      fade: item.isLivePhoto ? null : !reduceImageMotion,
+      tag: reduceImageMotion ? '' : _heroTag,
+      fade: !reduceImageMotion,
       indexedHeroTags: true,
       transitionDuration: reduceImageMotion ? Duration.zero : null,
     );
@@ -317,9 +308,11 @@ class _ImageGridViewState extends State<ImageGridView> {
                   const PBadge(text: '长图', right: 8, bottom: 8),
               ],
             );
-            if (!item.isLongPic) {
+            if (!item.isLongPic || !item.isLivePhoto) {
               child = Hero(
                 tag: _tagFor(index, item),
+                createRectTween: (begin, end) =>
+                    RectTween(begin: begin, end: end),
                 child: child,
               );
               if (!item.isLivePhoto) {

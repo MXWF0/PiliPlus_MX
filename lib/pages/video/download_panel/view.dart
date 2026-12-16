@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
@@ -5,6 +7,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
@@ -14,7 +17,6 @@ import 'package:PiliPlus/models_new/video/video_detail/data.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
 import 'package:PiliPlus/models_new/video/video_detail/page.dart';
 import 'package:PiliPlus/pages/download/download/view.dart';
-import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
@@ -34,6 +36,77 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 class DownloadPanel extends StatefulWidget {
+  static Future<void> fromHome(BuildContext context, String bvid) async {
+    final result = await VideoHttp.videoIntro(bvid: bvid);
+    if (!context.mounted) return;
+    if (!result.isSuccess) {
+      await result.toast();
+      return;
+    }
+    final detail = result.data;
+    final parts = detail.pages;
+    if (parts == null || parts.isEmpty || detail.redirectUrl != null) {
+      SmartDialog.showToast('请在播放页查看该视频的缓存选项');
+      return;
+    }
+    // A feed card refers to one video, even if it belongs to a collection.
+    await show(context, episodes: parts, videoDetail: detail);
+  }
+
+  static Future<void> show(
+    BuildContext context, {
+    required List<ugc.BaseEpisodeItem> episodes,
+    VideoDetailData? videoDetail,
+    PgcInfoModel? pgcItem,
+    int? currentCid,
+    UgcIntroController? ugcIntroController,
+  }) async {
+    final downloadService = Get.find<DownloadService>();
+    await downloadService.waitForInitialization;
+    if (!context.mounted) {
+      return;
+    }
+    final Set<int> cidSet = downloadService.downloadList
+        .followedBy(downloadService.waitDownloadQueue)
+        .map((e) => e.cid)
+        .toSet();
+    final index = currentCid == null
+        ? -1
+        : episodes.indexWhere((e) => e.cid == currentCid);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
+      ),
+      builder: (context) {
+        final maxChildSize =
+            PlatformUtils.isMobile && !MediaQuery.isPortraitOf(context)
+            ? 1.0
+            : 0.7;
+        return DraggableScrollableSheet(
+          snap: true,
+          expand: false,
+          minChildSize: 0,
+          snapSizes: [maxChildSize],
+          maxChildSize: maxChildSize,
+          initialChildSize: maxChildSize,
+          builder: (context, scrollController) => DownloadPanel(
+            index: index,
+            videoDetail: videoDetail,
+            pgcItem: pgcItem,
+            episodes: episodes,
+            scrollController: scrollController,
+            ugcIntroController: ugcIntroController,
+            cidSet: cidSet,
+          ),
+        );
+      },
+    );
+  }
+
   const DownloadPanel({
     super.key,
     required this.index,
@@ -41,8 +114,6 @@ class DownloadPanel extends StatefulWidget {
     this.videoDetail,
     required this.episodes,
     required this.scrollController,
-    required this.videoDetailController,
-    required this.heroTag,
     this.ugcIntroController,
     required this.cidSet,
   });
@@ -52,8 +123,6 @@ class DownloadPanel extends StatefulWidget {
   final VideoDetailData? videoDetail;
   final List<ugc.BaseEpisodeItem> episodes;
   final ScrollController scrollController;
-  final VideoDetailController videoDetailController;
-  final String heroTag;
   final UgcIntroController? ugcIntroController;
   final Set<int> cidSet;
 

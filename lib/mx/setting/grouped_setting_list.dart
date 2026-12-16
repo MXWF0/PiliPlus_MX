@@ -3,9 +3,47 @@ import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/mx/setting/setting_layout_config.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
 typedef MxSettingCard = WeekoCard;
+
+// Observe taps without competing with the switches, menus or scroll view.
+class MxSettingUsage extends StatelessWidget {
+  const MxSettingUsage(this.id, {required this.child, super.key});
+
+  final String id;
+  final Widget child;
+
+  static List<String> get recent =>
+      (GStorage.localCache.get(LocalCacheKey.settingUsage) as List?)
+          ?.cast<String>() ??
+      const [];
+
+  @override
+  Widget build(BuildContext context) {
+    Offset? start;
+    return Listener(
+      onPointerDown: (event) => start = event.position,
+      onPointerMove: (event) {
+        if (start != null && (event.position - start!).distance > kTouchSlop) {
+          start = null;
+        }
+      },
+      onPointerUp: (event) {
+        if (start != null) {
+          GStorage.localCache.put(LocalCacheKey.settingUsage, [
+            id,
+            ...recent.take(59),
+          ]);
+        }
+      },
+      child: child,
+    );
+  }
+}
 
 class MxSettingRow extends StatelessWidget {
   const MxSettingRow({super.key, required this.type, required this.model});
@@ -19,7 +57,7 @@ class MxSettingRow extends StatelessWidget {
     titleBadge: settingNeedsRestart(type, model)
         ? const WeekoInlineBadge('需重启')
         : null,
-    child: model.widget,
+    child: MxSettingUsage(settingKey(type, model), child: model.widget),
   );
 }
 
@@ -112,10 +150,12 @@ class MxSettingHighlight extends StatefulWidget {
 
 class _MxSettingHighlightState extends State<MxSettingHighlight> {
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Search may still be closing the keyboard during the first layout.
+    MediaQuery.viewInsetsOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Scrollable.ensureVisible(context, alignment: .12);
+      if (mounted) Scrollable.ensureVisible(context, alignment: .5);
     });
   }
 
@@ -145,7 +185,10 @@ class _MxSettingHighlightState extends State<MxSettingHighlight> {
 }
 
 Widget mxSettingTarget(String? highlightKey, String key, Widget child) =>
-    highlightKey == key ? MxSettingHighlight(child: child) : child;
+    MxSettingUsage(
+      key,
+      child: highlightKey == key ? MxSettingHighlight(child: child) : child,
+    );
 
 String? mxSettingRouteTarget(BuildContext context) {
   final arguments = ModalRoute.of(context)?.settings.arguments;

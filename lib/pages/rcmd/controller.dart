@@ -259,7 +259,12 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
     final shown = loadingState.value.dataOrNull;
     final seen = shown?.map(_recommendationId).toSet() ?? <Object?>{};
-    for (var attempt = 0; attempt < 3; attempt++) {
+    final target = Pref.homeRefreshCount;
+    final fresh = <dynamic>[];
+    final snapshot = <Map<String, dynamic>>[];
+    // Bound the number of extra pages even with very strict filters.
+    final attempts = target > 20 ? 5 : 3;
+    for (var attempt = 0; attempt < attempts; attempt++) {
       List<Map<String, dynamic>>? raw;
       final result = await fetch(
         attempt == 0,
@@ -268,18 +273,19 @@ class RcmdController extends CommonListController with RefreshImplMixin {
       if (isClosed || scope != _snapshotScope || revision != _feedRevision) {
         return result;
       }
-      if (result case Success(:final response)) {
-        final newCards = [
-          for (var index = 0; index < response.length; index++)
-            if (seen.add(_recommendationId(response[index]))) index,
-        ];
-        if (newCards.isEmpty) continue;
-        if (raw case final items?) {
-          saveSnapshot([for (final index in newCards) items[index]]);
-        }
-        return Success([for (final index in newCards) response[index]]);
+      if (!result.isSuccess) return result;
+      for (final (index, card) in result.data.indexed) {
+        if (!seen.add(_recommendationId(card))) continue;
+        fresh.add(card);
+        if (raw != null) snapshot.add(raw![index]);
+        if (fresh.length == target) break;
       }
-      return result;
+      if (fresh.isNotEmpty && fresh.length >= target) break;
+    }
+    if (target != 0 && fresh.length.isOdd) fresh.removeLast();
+    if (fresh.isNotEmpty) {
+      if (save) saveSnapshot(snapshot.take(fresh.length).toList());
+      return Success(fresh);
     }
     return excluded > 0
         ? const Error('暂时没有符合筛选条件的新推荐')
@@ -440,10 +446,11 @@ class RcmdController extends CommonListController with RefreshImplMixin {
     if (isClosed || revision != _feedRevision || !identical(scope, dataScope)) {
       return;
     }
-    if (hasFreshRecommendations) {
+    if (hasFreshRecommendations && Pref.homeRefreshCount == 0) {
       showFreshRecommendations();
       return;
     }
+    _freshRecommendations.value = null;
     page = 0;
     isEnd = false;
     await queryData();

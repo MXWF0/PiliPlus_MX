@@ -194,6 +194,16 @@ List<SettingsModel> get playSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '隐藏 BV 号',
+    subtitle: '在视频简介中隐藏 BV 号',
+    setKey: SettingBoxKey.hideBvid,
+  ),
+  const SwitchModel(
+    title: '隐藏 AV 号',
+    subtitle: '在视频简介中隐藏 AV 号',
+    setKey: SettingBoxKey.hideAvid,
+  ),
+  const SwitchModel(
     title: '默认展开视频简介',
     leading: Icon(Icons.expand_more),
     setKey: SettingBoxKey.alwaysExpandIntroPanel,
