@@ -2,9 +2,9 @@
 <div align="center">
   <img src="assets/images/logo/logo.png" width="150" alt="PiliPlus Logo">
 
-  # PiliPlus
-
-  基于 Flutter 开发的哔哩哔哩第三方客户端
+  # PiliPlus_MX
+  
+PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
 
   **简体中文** | [English](README.en.md)
 
@@ -38,16 +38,6 @@
 
   <img src="assets/screenshots/main_screen.png" width="97%" alt="PiliPlus Main Screen">
 </div>
-
-## 支持平台
-
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
 
 PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
 
