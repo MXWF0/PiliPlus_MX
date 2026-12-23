@@ -8,6 +8,12 @@ PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
 
   **简体中文** | [English](README.en.md)
 
+
+PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
+
+基于 PiliPlus 二次开发，相比原版重点升级了视觉质感、播放能力与日常体验：
+
+
   <p>
     <a href="https://github.com/MXWF0/PiliPlus/stargazers">
       <img src="https://img.shields.io/github/stars/MXWF0/PiliPlus?style=flat-square" alt="Stars">
@@ -39,9 +45,6 @@ PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
   <img src="assets/screenshots/main_screen.png" width="97%" alt="PiliPlus Main Screen">
 </div>
 
-PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
-
-基于 PiliPlus 二次开发，相比原版重点升级了视觉质感、播放能力与日常体验：
 
 视觉重构：渐进式毛玻璃、悬浮底栏、统一材质与自定义壁纸，搭配一镜到底转场，界面更通透顺滑。
 播放增强：支持双语字幕、HDR、全屏控件自定义、下一集预加载及播放容错恢复，追番看视频更稳更自由。
