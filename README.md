@@ -2,9 +2,9 @@
 <div align="center">
   <img src="assets/images/logo/logo.png" width="150" alt="PiliPlus Logo">
 
-  # PiliPlus
-
-  基于 Flutter 开发的哔哩哔哩第三方客户端
+  # PiliPlus_MX
+  
+PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
 
   **简体中文** | [English](README.en.md)
 
@@ -39,15 +39,15 @@
   <img src="assets/screenshots/main_screen.png" width="97%" alt="PiliPlus Main Screen">
 </div>
 
-## 支持平台
+PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
 
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
+基于 PiliPlus 二次开发，相比原版重点升级了视觉质感、播放能力与日常体验：
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
+视觉重构：渐进式毛玻璃、悬浮底栏、统一材质与自定义壁纸，搭配一镜到底转场，界面更通透顺滑。
+播放增强：支持双语字幕、HDR、全屏控件自定义、下一集预加载及播放容错恢复，追番看视频更稳更自由。
+推荐优化：自定义推荐筛选规则、刷新数量与首页快捷菜单，刷首页更干净高效。
+体验提速：重构设置页面，优化视频起播、图片转场与首页加载表现。
+实用扩展：内置本地观影统计、增强离线缓存、投屏遥控及直播录制。
 
 ## 主要功能
 
