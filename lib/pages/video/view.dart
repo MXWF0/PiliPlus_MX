@@ -12,6 +12,7 @@ import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart'
     show NoOverscrollIndicator;
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -137,6 +138,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   bool _skipAutoExpandOnRouteResume = false;
   double? _scrollOffsetBeforeRoute;
   double? _introScrollOffsetBeforeRoute;
+
+  ScrollPosition? get _introPosition {
+    // The portrait list borrows the nested controller shared by several tabs.
+    final related = videoRelatedKey.currentContext;
+    if (related != null && videoDetailController.tabCtr.index == 0) {
+      return Scrollable.of(related, axis: Axis.vertical).position;
+    }
+    final controller = videoDetailController.introScrollCtr;
+    return controller != null && controller.hasClients
+        ? controller.position
+        : null;
+  }
 
   bool get isFullScreen =>
       videoDetailController.plPlayerController.isFullScreen.value;
@@ -425,10 +438,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     _scrollOffsetBeforeRoute = scrollController.hasClients
         ? scrollController.offset
         : null;
-    final introScrollController = videoDetailController.introScrollCtr;
-    _introScrollOffsetBeforeRoute = introScrollController?.hasClients == true
-        ? introScrollController!.offset
-        : null;
+    _introScrollOffsetBeforeRoute = _introPosition?.pixels;
 
     removeObserverMobile(this);
 
@@ -465,26 +475,26 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (scrollOffset != null || introScrollOffset != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (scrollOffset != null) {
-          final scrollController = videoDetailController.scrollCtr;
-          if (scrollController.hasClients) {
-            final position = scrollController.position;
-            scrollController.jumpTo(
-              scrollOffset
-                  .clamp(position.minScrollExtent, position.maxScrollExtent)
-                  .toDouble(),
-            );
+        final intro = _introPosition;
+        final outer = videoDetailController.scrollCtr;
+        // An outer jump resets the nested body. Restore a scrolled body
+        // directly, since the coordinator also collapses the header for us.
+        if (intro != null && introScrollOffset != null) {
+          final target = introScrollOffset
+              .clamp(intro.minScrollExtent, intro.maxScrollExtent)
+              .toDouble();
+          if (intro.pixels != target) intro.jumpTo(target);
+          if (target > 0 &&
+              videoDetailController.scrollKey.currentState != null) {
+            return;
           }
         }
-        final introScrollController = videoDetailController.introScrollCtr;
-        if (introScrollOffset != null &&
-            introScrollController?.hasClients == true) {
-          final position = introScrollController!.position;
-          introScrollController.jumpTo(
-            introScrollOffset
-                .clamp(position.minScrollExtent, position.maxScrollExtent)
-                .toDouble(),
-          );
+        if (scrollOffset != null && outer.hasClients) {
+          final position = outer.position;
+          final target = scrollOffset
+              .clamp(position.minScrollExtent, position.maxScrollExtent)
+              .toDouble();
+          if (position.pixels != target) position.jumpTo(target);
         }
       });
     }
@@ -1422,9 +1432,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return videoDetailController.plPlayerController.darkVideoPage
-        ? Theme(data: theme, child: child)
-        : child;
+    if (!videoDetailController.plPlayerController.darkVideoPage) return child;
+    return Theme(
+      data: ToolbarWallpaper.isVisible(context) && !isFullScreen
+          ? theme.copyWith(
+              canvasColor: Colors.transparent,
+              scaffoldBackgroundColor: Colors.transparent,
+            )
+          : theme,
+      child: child,
+    );
   }
 
   Widget buildTabBar({

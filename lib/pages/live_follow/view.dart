@@ -3,7 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_follow/item.dart';
 import 'package:PiliPlus/pages/live_follow/controller.dart';
@@ -25,20 +25,19 @@ class _LiveFollowPageState extends State<LiveFollowPage> {
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Obx(
-          () {
-            final count = _controller.count.value;
-            return Text(count != null ? '$count人正在直播' : '关注直播');
-          },
-        ),
+    return MxProgressiveScaffold(
+      title: Obx(
+        () {
+          final count = _controller.count.value;
+          return Text(count != null ? '$count人正在直播' : '关注直播');
+        },
       ),
       body: refreshIndicator(
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const MxToolbarSpacer(),
             SliverPadding(
               padding: EdgeInsets.only(
                 left: Style.safeSpace + padding.left,

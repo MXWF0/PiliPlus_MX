@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -104,9 +105,8 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
       text: '  |  ',
       style: TextStyle(color: colorScheme.outline.withValues(alpha: 0.7)),
     );
-    return SliverAppBar.medium(
+    return MxCollectionHeader(
       title: Text(item.name!),
-      pinned: true,
       expandedHeight: kToolbarHeight + 127,
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
@@ -217,7 +217,6 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
           ),
           icon: const Icon(Icons.open_in_browser_outlined, size: 19),
         ),
-        const SizedBox(width: 10),
       ],
     );
   }

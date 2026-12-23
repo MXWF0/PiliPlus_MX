@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math';
 
+import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
 
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
@@ -101,7 +102,10 @@ abstract final class PageUtils {
 
     if (userList.isEmpty && context.mounted) {
       final UserModel? userModel = await Navigator.of(context).push(
-        GetPageRoute(page: () => const ContactPage()),
+        GetPageRoute(
+          settings: const RouteSettings(name: '/ContactPage'),
+          page: () => const ContactPage(),
+        ),
       );
       if (userModel != null) {
         userList.add(userModel);
@@ -488,8 +492,11 @@ abstract final class PageUtils {
     if (!context.mounted) {
       return null;
     }
+    final motion = WeekoStyle.sheetMotion(context);
+    final liquid = AdvancedMaterials.liquidEnabled(context);
     return Get.key.currentState!.push(
       PublishRoute(
+        barrierColor: liquid ? const Color(0x52000000) : const Color(0x80000000),
         pageBuilder: (context, animation, secondaryAnimation) {
           final isPortrait = MediaQuery.isPortraitOf(context);
           final panel = useSharedSurface
@@ -523,8 +530,10 @@ abstract final class PageUtils {
             ),
           );
         },
-        transitionDuration: const Duration(milliseconds: 350),
+        transitionDuration: motion.duration,
+        reverseDuration: motion.reverseDuration,
         transitionBuilder: (context, animation, secondaryAnimation, child) {
+          if (motion == AnimationStyle.noAnimation) return child;
           final begin = MediaQuery.isPortraitOf(context)
               ? const Offset(0.0, 1.0)
               : const Offset(1.0, 0.0);
@@ -533,7 +542,7 @@ abstract final class PageUtils {
               Tween<Offset>(
                 begin: begin,
                 end: Offset.zero,
-              ).chain(CurveTween(curve: Curves.easeInOut)),
+              ).chain(CurveTween(curve: motion.curve!)),
             ),
             child: child,
           );

@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/mx/dlna/dlna_remote_controller.dart';
@@ -119,20 +119,22 @@ class _DLNAPageState extends State<DLNAPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: const Text('投屏'),
-        actions: [
-          IconButton(
-            tooltip: '搜索',
-            onPressed: _onSearch,
-            icon: const Icon(Icons.refresh),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
+    return MxProgressiveScaffold(
+      title: const Text('投屏'),
+      actions: [
+        MxToolbarActions(
+          children: [
+            IconButton(
+              tooltip: '搜索',
+              onPressed: _onSearch,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+      ],
       body: CustomScrollView(
         slivers: [
+          const MxToolbarSpacer(),
           if (_isSearching) linearLoading,
           if (_remote case final remote?)
             SliverToBoxAdapter(

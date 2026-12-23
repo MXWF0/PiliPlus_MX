@@ -172,64 +172,76 @@ class _SearchPageState extends State<SearchPage> {
       colors.onSurface.withValues(alpha: isDark ? .13 : .075),
       glass ? AdvancedMaterials.tint(colors) : colors.surface,
     );
-    return Container(
-      height: 42,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.only(left: 14, right: 4),
-      decoration: BoxDecoration(
-        color: capsuleColor,
-        borderRadius: const BorderRadius.all(Radius.circular(21)),
-        border: Border.fromBorderSide(
-          glass
-              ? AdvancedMaterials.glassBorderSide(colors.brightness)
-              : BorderSide(
-                  color: colors.outlineVariant.withValues(alpha: 0.30),
-                  width: 0.8,
-                ),
+    return AdvancedMaterials.capsule(
+      context,
+      Container(
+        height: 42,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.only(left: 14, right: 4),
+        decoration: BoxDecoration(
+          color: AdvancedMaterials.liquidEnabled(context)
+              ? capsuleColor.withValues(
+                  alpha: AdvancedMaterials.lensTint(
+                    AdvancedMaterials.resolveOpacity(
+                      .08,
+                      brightness: colors.brightness,
+                    ),
+                  ),
+                )
+              : capsuleColor,
+          borderRadius: const BorderRadius.all(Radius.circular(21)),
+          border: Border.fromBorderSide(
+            glass
+                ? AdvancedMaterials.glassBorderSide(colors.brightness)
+                : BorderSide(
+                    color: colors.outlineVariant.withValues(alpha: 0.30),
+                    width: 0.8,
+                  ),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _afterExpansion(
-              TextField(
-                key: _expansion?.fieldKey,
-                autofocus: true,
-                focusNode: _searchController.searchFocusNode,
-                controller: _searchController.controller,
-                textInputAction: TextInputAction.search,
-                onChanged: _searchController.onChange,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintStyle: TextStyle(color: colors.onSurface),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  hintText: _expandsFromHome
-                      ? null
-                      : _searchController.hintText ?? '搜索',
-                  hint: _expandsFromHome
-                      ? Text(
-                          _searchController.hintText ?? '搜索',
-                          key: _expansion!.hintKey,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  border: InputBorder.none,
+        child: Row(
+          children: [
+            Expanded(
+              child: _afterExpansion(
+                TextField(
+                  key: _expansion?.fieldKey,
+                  autofocus: true,
+                  focusNode: _searchController.searchFocusNode,
+                  controller: _searchController.controller,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _searchController.onChange,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintStyle: TextStyle(color: colors.onSurface),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    hintText: _expandsFromHome
+                        ? null
+                        : _searchController.hintText ?? '搜索',
+                    hint: _expandsFromHome
+                        ? Text(
+                            _searchController.hintText ?? '搜索',
+                            key: _expansion!.hintKey,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : null,
+                    border: InputBorder.none,
+                  ),
+                  onSubmitted: (value) => _searchController.submit(),
                 ),
-                onSubmitted: (value) => _searchController.submit(),
+                motion,
               ),
-              motion,
             ),
-          ),
-          IconButton(
-            tooltip: '清空',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-            iconSize: 18,
-            icon: const Icon(Icons.clear),
-            onPressed: _searchController.onClear,
-          ),
-        ],
+            IconButton(
+              tooltip: '清空',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              iconSize: 18,
+              icon: const Icon(Icons.clear),
+              onPressed: _searchController.onClear,
+            ),
+          ],
+        ),
       ),
     );
   }

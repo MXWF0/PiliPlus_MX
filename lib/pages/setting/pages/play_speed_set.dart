@@ -1,8 +1,9 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/mx/setting/grouped_setting_list.dart';
@@ -172,26 +173,27 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: const Text('倍速设置'),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await video.delete(VideoBoxKey.speedsList);
-              speedList = Pref.speedList;
-              setState(() {});
-            },
-            child: const Text('重置'),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+    return MxProgressiveScaffold(
+      title: const Text('倍速设置'),
+      actions: [
+        MxToolbarActions(
+          children: [
+            TextButton(
+              onPressed: () async {
+                await video.delete(VideoBoxKey.speedsList);
+                speedList = Pref.speedList;
+                setState(() {});
+              },
+              child: const Text('重置'),
+            ),
+          ],
+        ),
+      ],
       body: ViewSafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             WeekoStyle.pageInset,
-            8,
+            MxProgressiveScaffold.topInsetOf(context) + 8,
             WeekoStyle.pageInset,
             MediaQuery.viewPaddingOf(context).bottom + 24,
           ),
@@ -274,16 +276,17 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                             children: List.generate(
                               speedList.length,
                               (index) => TextButton(
-                                style: WeekoStyle.actionStyle(
-                                  context,
-                                  filled: true,
-                                ).copyWith(
-                                  shape: const WidgetStatePropertyAll(
-                                    G2ShapeBorder(
-                                      radius: WeekoStyle.controlRadius,
+                                style:
+                                    WeekoStyle.actionStyle(
+                                      context,
+                                      filled: true,
+                                    ).copyWith(
+                                      shape: const WidgetStatePropertyAll(
+                                        G2ShapeBorder(
+                                          radius: WeekoStyle.controlRadius,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
                                 onPressed: () => showBottomSheet(theme, index),
                                 child: Text('${speedList[index]}x'),
                               ),

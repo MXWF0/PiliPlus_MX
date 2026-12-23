@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.3.4-MX+5624
+version: 2.4.0-MX+5625
 
 environment:
   sdk: ">=3.14.0"
@@ -256,6 +256,7 @@ flutter:
 
   shaders:
     - shaders/variable_blur.frag
+    - shaders/liquid_glass.frag
 
   fonts:
     - family: digital_id_num

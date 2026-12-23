@@ -1,4 +1,4 @@
-import 'package:PiliPlus/common/widgets/advanced_materials.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -71,7 +71,6 @@ class _SearchResultPageState extends State<SearchResultPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final glass = AdvancedMaterials.isEnabled(context);
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal == true;
     final appBar = AppBar(
       backgroundColor: Colors.transparent,
@@ -104,41 +103,38 @@ class _SearchResultPageState extends State<SearchResultPage>
           }
         },
         behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 40,
-          margin: const EdgeInsetsDirectional.only(end: 14),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest,
-            borderRadius: const BorderRadius.all(Radius.circular(20)),
-            border: Border.fromBorderSide(
-              glass
-                  ? AdvancedMaterials.glassBorderSide(colors.brightness)
-                  : BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: 0.30),
-                      width: 0.8,
-                    ),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.search_outlined,
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _searchResultController.keyword,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.onSurface,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 14),
+          child: MxPressMotion(
+            depth: .035,
+            child: MxIslandSurface(
+              child: SizedBox(
+                height: 40,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search_outlined,
+                        size: 18,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _searchResultController.keyword,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

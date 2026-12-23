@@ -59,6 +59,7 @@ class VideoReplyReplyPanel extends CommonSlidePage {
     Uri? uri,
   }) {
     return Get.to(
+      routeName: '/replyThread',
       arguments: {
         'oid': oid,
         'rpid': rootId,

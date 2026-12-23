@@ -52,16 +52,14 @@ class _FansPageState extends FollowTypePageState<FansPage> {
   }
 
   @override
-  PreferredSizeWidget? get appBar => widget.showName
-      ? AppBar(
-          title: controller.isOwner
-              ? const Text('我的粉丝')
-              : Obx(() {
-                  final name = controller.name.value;
-                  if (name != null) return Text('$name的粉丝');
-                  return const SizedBox.shrink();
-                }),
-        )
+  Widget? get title => widget.showName
+      ? controller.isOwner
+            ? const Text('我的粉丝')
+            : Obx(() {
+                final name = controller.name.value;
+                if (name != null) return Text('$name的粉丝');
+                return const SizedBox.shrink();
+              })
       : null;
 
   @override

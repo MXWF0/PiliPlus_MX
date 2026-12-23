@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
@@ -53,6 +55,9 @@ class _FavPanelState extends State<FavPanel> {
       case Success():
         final list = widget.ctr.favFolderData.value.list!;
         return ListView.builder(
+          padding: EdgeInsets.only(
+            top: MxProgressiveScaffold.topInsetOf(context),
+          ),
           controller: widget.scrollController,
           itemCount: list.length,
           itemBuilder: (context, index) {
@@ -137,40 +142,52 @@ class _FavPanelState extends State<FavPanel> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AppBar(
-          backgroundColor: Colors.transparent,
-          leading: IconButton(
-            tooltip: '关闭',
-            onPressed: Get.back,
-            icon: const Icon(Icons.close_outlined),
-          ),
-          title: const Text('添加到收藏夹'),
-          actions: [
-            TextButton.icon(
-              onPressed: () => Get.toNamed('/createFav')?.then((data) {
-                if (data is FavFolderInfo && mounted) {
-                  widget.ctr.favFolderData.value.list?.insert(
-                    1,
-                    data
-                      ..favState = 1
-                      ..mediaCount = 1,
-                  );
-                  setState(() {});
-                }
-              }),
-              icon: Icon(Icons.add, color: colorScheme.primary),
-              label: const Text('新建收藏夹'),
-              style: const ButtonStyle(
-                visualDensity: .compact,
-                padding: WidgetStatePropertyAll(
-                  .symmetric(horizontal: 18, vertical: 14),
+        Expanded(
+          child: MxProgressiveScaffold(
+            backgroundColor: Colors.transparent,
+            titleSpacing: 4,
+            leadingWidth: 60,
+            leading: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 12),
+              child: Center(
+                child: MxCircleIsland(
+                  tooltip: '关闭',
+                  onPressed: Get.back,
+                  icon: const Icon(Icons.close_outlined),
                 ),
               ),
             ),
-            const SizedBox(width: 16),
-          ],
+            title: const Text('添加到收藏夹'),
+            actions: [
+              MxToolbarActions(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Get.toNamed('/createFav')?.then((data) {
+                      if (data is FavFolderInfo && mounted) {
+                        widget.ctr.favFolderData.value.list?.insert(
+                          1,
+                          data
+                            ..favState = 1
+                            ..mediaCount = 1,
+                        );
+                        setState(() {});
+                      }
+                    }),
+                    icon: Icon(Icons.add, color: colorScheme.primary),
+                    label: const Text('新建收藏夹'),
+                    style: const ButtonStyle(
+                      visualDensity: .compact,
+                      padding: WidgetStatePropertyAll(
+                        .symmetric(horizontal: 8, vertical: 6),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            body: _buildBody,
+          ),
         ),
-        Expanded(child: _buildBody),
         Divider(
           height: 1,
           color: colorScheme.outline.withValues(alpha: 0.1),

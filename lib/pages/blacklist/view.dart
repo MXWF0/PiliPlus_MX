@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -6,7 +8,6 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -70,27 +71,20 @@ class _BlackListPageState extends State<BlackListPage>
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('黑名单管理')),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabController,
-            tabs: _BlockType.values.map((e) => Tab(text: e.label)).toList(),
-          ),
-          Expanded(
-            child: tabBarView(
-              controller: _tabController,
-              children: _BlockType.values
-                  .map(
-                    (e) => switch (e) {
-                      _BlockType.local => _local,
-                      _BlockType.online => _online,
-                    },
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
+      body: MxTabbedToolbar(
+        title: const Text('黑名单管理'),
+        tabs: TabBar(
+          controller: _tabController,
+          tabs: _BlockType.values.map((e) => Tab(text: e.label)).toList(),
+        ),
+        pages: _BlockType.values
+            .map(
+              (e) => switch (e) {
+                _BlockType.local => _local,
+                _BlockType.online => _online,
+              },
+            )
+            .toList(),
       ),
     );
   }
@@ -102,6 +96,7 @@ class _BlackListPageState extends State<BlackListPage>
         key: const PageStorageKey(_BlockType.online),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          const ToolbarInsetSliver(),
           ViewSliverSafeArea(
             sliver: Obx(
               () => _buildBody(_blackListController.loadingState.value),
@@ -176,15 +171,19 @@ class _BlackListPageState extends State<BlackListPage>
           spacing: kFloatingActionButtonMargin,
           mainAxisSize: .min,
           children: [
-            FloatingActionButton(
+            MxCircleIsland(
+              size: 56,
+              haptic: false,
               tooltip: '导入/导出',
               onPressed: _showImportExportDialog,
-              child: const Icon(Icons.swap_vert, size: 26),
+              icon: const Icon(Icons.swap_vert, size: 26),
             ),
-            FloatingActionButton(
+            MxCircleIsland(
+              size: 56,
+              haptic: false,
               tooltip: '添加',
               onPressed: _showAddMidDialog,
-              child: const Icon(Icons.add),
+              icon: const Icon(Icons.add),
             ),
           ],
         ),
@@ -193,6 +192,7 @@ class _BlackListPageState extends State<BlackListPage>
         key: const PageStorageKey(_BlockType.local),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          const ToolbarInsetSliver(),
           ViewSliverSafeArea(
             bottom: 180,
             sliver: SliverPadding(

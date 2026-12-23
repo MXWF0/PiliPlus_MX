@@ -7,9 +7,12 @@ Widget tabBarView({
   required List<Widget> children,
   TabController? controller,
   HitTestBehavior hitTestBehavior = .opaque,
+  bool adaptiveHomeMotion = false,
 }) => TabBarView(
   controller: controller,
-  physics: tabBarScrollPhysics,
+  physics: adaptiveHomeMotion
+      ? const _TabBarViewScrollPhysics(adaptiveHomeMotion: true)
+      : tabBarScrollPhysics,
   hitTestBehavior: hitTestBehavior,
   horizontalDragGestureRecognizer: CustomHorizontalDragGestureRecognizer.new,
   children: children,
@@ -27,15 +30,33 @@ SpringDescription get kSpringDescription {
 const tabBarScrollPhysics = _TabBarViewScrollPhysics();
 
 class _TabBarViewScrollPhysics extends ClampingScrollPhysics {
-  const _TabBarViewScrollPhysics({super.parent});
+  const _TabBarViewScrollPhysics({
+    super.parent,
+    this.adaptiveHomeMotion = false,
+  });
+  final bool adaptiveHomeMotion;
 
   @override
   _TabBarViewScrollPhysics applyTo(ScrollPhysics? ancestor) {
-    return _TabBarViewScrollPhysics(parent: buildParent(ancestor));
+    return _TabBarViewScrollPhysics(
+      parent: buildParent(ancestor),
+      adaptiveHomeMotion: adaptiveHomeMotion,
+    );
   }
 
   @override
-  SpringDescription get spring => kSpringDescription;
+  SpringDescription get spring {
+    final preferred = kSpringDescription;
+    // Preserve explicit user tuning; add a small release spring only to the
+    // ordinary home-page default, independent of other pagers.
+    if (adaptiveHomeMotion &&
+        (preferred.stiffness - 438.64908449286037).abs() < .001 &&
+        (preferred.damping - 41.88790204786391).abs() < .001 &&
+        preferred.mass == 1.0) {
+      return const SpringDescription(mass: 1, stiffness: 440, damping: 36);
+    }
+    return preferred;
+  }
 }
 
 mixin ReloadMixin {

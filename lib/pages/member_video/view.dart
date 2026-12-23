@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -162,7 +163,9 @@ class _MemberVideoState extends State<MemberVideo>
                       right: kFloatingActionButtonMargin,
                       bottom: kFloatingActionButtonMargin + padding.bottom,
                     ),
-                    child: FloatingActionButton(
+                    child: MxCircleIsland(
+                      size: 56,
+                      haptic: false,
                       onPressed: () {
                         final fromViewAid = _controller.fromViewAid;
                         final locatedIndex =
@@ -188,7 +191,7 @@ class _MemberVideoState extends State<MemberVideo>
                         }
                       },
                       tooltip: '定位至上次观看',
-                      child: const Icon(Icons.my_location),
+                      icon: const Icon(Icons.my_location),
                     ),
                   ),
                 )

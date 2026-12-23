@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet_layout.dart';
+import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,7 +152,8 @@ class MiniScaffoldState extends State<MiniScaffold>
         (transitionAnimationController ??
               BottomSheet.createAnimationController(
                 this,
-                sheetAnimationStyle: sheetAnimationStyle,
+                sheetAnimationStyle:
+                    sheetAnimationStyle ?? WeekoStyle.sheetMotion(context),
               ))
           ..forward();
     setState(() {
@@ -202,6 +204,23 @@ class _StandardBottomSheet extends StandardBottomSheet {
 
 class _StandardBottomSheetState
     extends StandardBottomSheetState<_StandardBottomSheet> {
+  @override
+  void initState() {
+    super.initState();
+    animationCurve = const Cubic(.19, .78, .22, 1);
+  }
+
+  @override
+  void handleDragStart(DragStartDetails details) {
+    final controller = widget.animationController;
+    if (controller.status == AnimationStatus.reverse) return;
+    // Convert eased progress to actual visible height before handing the
+    // controller to the finger, including when interrupting a rebound.
+    final visible = animationCurve.transform(controller.value);
+    super.handleDragStart(details);
+    if (visible > 0) controller.value = visible;
+  }
+
   @override
   Widget build(BuildContext context) {
     final child = BottomSheet_(

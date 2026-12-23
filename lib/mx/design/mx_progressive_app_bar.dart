@@ -1,9 +1,12 @@
+import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart'
     show BackdropFilterLayer, RenderProxyBox, RenderView;
@@ -316,11 +319,13 @@ class MxProgressiveBlurBackdrop extends StatelessWidget {
     super.key,
     required this.progressListenable,
     this.forceVisible = false,
+    this.protectTitle = false,
     this.hasWallpaper = false,
   });
 
   final ValueListenable<double> progressListenable;
   final bool forceVisible;
+  final bool protectTitle;
   final bool hasWallpaper;
 
   static const List<double> _baseStops = [
@@ -431,6 +436,30 @@ class MxProgressiveBlurBackdrop extends StatelessWidget {
     );
   }
 
+  // Start diffusing at the status bar. Keep the lower title line legible
+  // without painting a flat strip over the entire scrolling surface.
+  static LinearGradient toolbarGradient(
+    BuildContext context, {
+    double progress = 1,
+  }) {
+    final scheme = ColorScheme.of(context);
+    final glass = AdvancedMaterials.isEnabled(context);
+    final liquid = glass && AdvancedMaterials.liquidEnabled(context);
+    final weights = !glass
+        ? const [1.0, .98, .94, .84, .52, .15, 0.0]
+        : liquid
+        ? const [.88, .78, .65, .54, .34, .10, 0.0]
+        : const [.92, .83, .71, .59, .37, .12, 0.0];
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [0, .23, .46, .63, .77, .90, 1],
+      colors: [
+        for (final a in weights) scheme.surface.withValues(alpha: a * progress),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -471,13 +500,20 @@ class MxProgressiveBlurBackdrop extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final feather = buildTopScrimOverlay(
-          surface: scheme.surface,
-          brightness: scheme.brightness,
-          progress: p,
-          glass: glass,
-          wallpaper: hasWallpaper,
-        );
+        final feather = protectTitle
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: toolbarGradient(context, progress: p),
+                ),
+                child: const SizedBox.expand(),
+              )
+            : buildTopScrimOverlay(
+                surface: scheme.surface,
+                brightness: scheme.brightness,
+                progress: p,
+                glass: glass,
+                wallpaper: hasWallpaper,
+              );
 
         if (!glass) {
           return feather;
@@ -485,11 +521,123 @@ class MxProgressiveBlurBackdrop extends StatelessWidget {
 
         return MxContinuousBlurStack(
           progress: p,
+          featherExtent: protectTitle ? _toolbarFeatherExtent : 0,
           overlay: feather,
         );
       },
     );
   }
+}
+
+class MxToolbarSpacer extends StatelessWidget {
+  const MxToolbarSpacer({super.key});
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: SizedBox(height: MxProgressiveScaffold.topInsetOf(context)),
+  );
+}
+
+/// One lens for the whole action group, including native popup triggers.
+class MxToolbarActions extends StatelessWidget {
+  const MxToolbarActions({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => MxCoverActions(
+    child: Padding(
+      padding: const EdgeInsetsDirectional.only(end: 12),
+      child: Center(
+        child: MxCapsuleIsland(
+          children: [
+            for (final action in children)
+              IconButtonTheme(
+                data: IconButtonThemeData(
+                  style: IconButton.styleFrom(
+                    iconSize: 20,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.square(36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                child: action is MxIslandAction
+                    ? action
+                    : MxPressMotion(child: action),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Keep the original flexible space (including its Hero) mounted during
+/// collapse. Only the pinned toolbar samples the scrolling list.
+class MxCollectionHeader extends StatelessWidget {
+  const MxCollectionHeader({
+    super.key,
+    required this.expandedHeight,
+    required this.title,
+    required this.flexibleSpace,
+    required this.actions,
+    this.leading,
+    this.leadingWidth,
+  });
+  final double expandedHeight;
+  final Widget? title;
+  final Widget flexibleSpace;
+  final List<Widget> actions;
+  final Widget? leading;
+  final double? leadingWidth;
+
+  @override
+  Widget build(BuildContext context) => SliverAppBar.medium(
+    expandedHeight: expandedHeight,
+    pinned: true,
+    backgroundColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    leadingWidth: leadingWidth ?? 60,
+    leading:
+        leading ??
+        const Padding(
+          padding: EdgeInsetsDirectional.only(start: 12),
+          child: Center(child: MxBackIsland()),
+        ),
+    titleSpacing: 4,
+    title: title,
+    actions: [MxToolbarActions(children: actions)],
+    flexibleSpace: Builder(
+      builder: (context) {
+        final settings = context
+            .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+        final progress =
+            (1 - (settings.currentExtent - settings.minExtent) / 42).clamp(
+              0.0,
+              1.0,
+            );
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            flexibleSpace,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: settings.minExtent + _toolbarFeatherExtent,
+              child: IgnorePointer(
+                child: MxProgressiveBlurBackdrop(
+                  protectTitle: true,
+                  progressListenable: AlwaysStoppedAnimation(progress),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 class MxProgressiveAppBar extends StatelessWidget {
@@ -550,6 +698,7 @@ class MxProgressiveAppBar extends StatelessWidget {
           child: IgnorePointer(
             child: MxProgressiveBlurBackdrop(
               progressListenable: scrollProgress ?? _zeroProgress,
+              protectTitle: true,
               forceVisible: forceBlur,
             ),
           ),
@@ -658,4 +807,35 @@ class _MxProgressiveScaffoldState extends State<MxProgressiveScaffold> {
       ),
     );
   }
+}
+
+/// The filter travels with the pinned controls, with no extra scroll extent.
+class MxPinnedControls extends StatelessWidget {
+  const MxPinnedControls({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) => SliverPinnedHeader(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: -_toolbarFeatherExtent,
+            child: IgnorePointer(
+              child: MxProgressiveBlurBackdrop(
+                protectTitle: true,
+                progressListenable: AlwaysStoppedAnimation(
+                  (constraints.scrollOffset / 24).clamp(0.0, 1.0),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    ),
+  );
 }

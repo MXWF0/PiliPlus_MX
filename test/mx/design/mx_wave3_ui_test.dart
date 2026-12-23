@@ -54,6 +54,86 @@ void main() {
     );
   }
 
+  testWidgets('tabbed toolbar interpolates list overlap and fades through the title', (tester) async {
+    final tabs = TabController(length: 2, vsync: tester);
+    final scroll = ScrollController();
+    addTearDown(tabs.dispose);
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(body: MxTabbedToolbar(
+        title: const Text('分组'),
+        tabs: TabBar(controller: tabs, tabs: const [Tab(text: '甲'), Tab(text: '乙')]),
+        pages: [
+          for (int i = 0; i < 2; i++)
+            CustomScrollView(controller: i == 0 ? scroll : null, slivers: const [
+              ToolbarInsetSliver(),
+              SliverToBoxAdapter(child: SizedBox(height: 1600)),
+            ]),
+        ],
+      )),
+    ));
+    final gradient = MxProgressiveBlurBackdrop.toolbarGradient(tester.element(find.text('分组')));
+    final alpha = gradient.colors.map((color) => color.a).toList();
+    expect(alpha.last, 0);
+    for (var i = 1; i < alpha.length; i++) {
+      expect(alpha[i], lessThan(alpha[i - 1]));
+    }
+    scroll.jumpTo(180);
+    await tester.pumpAndSettle();
+    double progress() => tester.widget<MxContinuousBlurStack>(find.byType(MxContinuousBlurStack)).progress;
+    expect(progress(), 1);
+    tabs.animateTo(1, duration: const Duration(milliseconds: 300), curve: Curves.linear);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(progress(), closeTo(.5, .05));
+    await tester.pumpAndSettle();
+    expect(find.byType(MxContinuousBlurStack), findsNothing);
+  });
+
+  testWidgets('collection toolbar stays pinned and interactive on narrow screens', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 680)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            MxCollectionHeader(
+              expandedHeight: 183,
+              title: const Text('很长的收藏夹名称', maxLines: 1, overflow: TextOverflow.ellipsis),
+              flexibleSpace: const FlexibleSpaceBar(background: Text('封面')),
+              actions: [
+                MxIslandAction(icon: const Icon(Icons.search), onPressed: () => taps++),
+                const MxIslandAction(icon: Icon(Icons.share)),
+                IconButton(icon: const Icon(Icons.sort), onPressed: () {}),
+                for (var i = 0; i < 2; i++)
+                  PopupMenuButton<int>(itemBuilder: (_) => const [
+                    PopupMenuItem(value: 1, child: Text('菜单')),
+                  ]),
+              ],
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 1200)),
+          ],
+        ),
+      ),
+    ));
+    final button = find.byIcon(Icons.search);
+    final before = tester.getCenter(button);
+    final filters = find.byType(BackdropFilter).evaluate().length;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -280));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(button), before);
+    expect(find.byType(BackdropFilter).evaluate().length, greaterThan(filters));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('fallback feather blurs the top without erasing the backdrop', (
     tester,
   ) async {
@@ -443,7 +523,7 @@ void main() {
   });
 
   testWidgets(
-    'MxProgressiveScaffold skips BackdropFilter at rest, mounts 3 progressive bands on scroll, and degrades cleanly when glass is off',
+    'MxProgressiveScaffold skips BackdropFilter at rest, feathers below the toolbar on scroll, and degrades cleanly when glass is off',
     (tester) async {
       tester.view
         ..physicalSize = const Size(400, 700)
@@ -490,11 +570,14 @@ void main() {
 
       await tester.drag(find.byType(ListView), const Offset(0, -120));
       await tester.pumpAndSettle();
-      // 10 continuous progressive blur layers + 1 MxBackIsland BackdropFilter
-      expect(
-        find.byType(BackdropFilter),
-        findsNWidgets(AdvancedMaterials.progressiveBlurBandCount + 1),
-      );
+      // The fallback uses one feathered pass plus the back island. Its
+      // fade starts after the toolbar, so dark thumbnails cannot hide text.
+      expect(find.byType(BackdropFilter), findsNWidgets(2));
+      final blur = find.byType(MxContinuousBlurStack);
+      final feather = tester.widget<MxContinuousBlurStack>(blur).featherExtent;
+      expect(feather, greaterThan(0));
+      expect(tester.getBottomLeft(blur).dy - feather,
+          closeTo(tester.getBottomLeft(find.byType(AppBar)).dy, .01));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(buildPage(glass: false));

@@ -1,9 +1,10 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/models/common/dm_block_type.dart';
 import 'package:PiliPlus/models/user/danmaku_block.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
@@ -51,61 +52,68 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('弹幕屏蔽')),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _controller.tabController,
-            tabs: DmBlockType.values
-                .map(
-                  (e) => Obx(
-                    () => Tab(
-                      text: '${e.label}(${_controller.rules[e.index].length})',
+      body: MxTabbedToolbar(
+        title: const Text('弹幕屏蔽'),
+        tabs: TabBar(
+          controller: _controller.tabController,
+          tabs: DmBlockType.values
+              .map(
+                (e) => Obx(
+                  () => Tab(
+                    text: '${e.label}(${_controller.rules[e.index].length})',
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        pages: DmBlockType.values
+            .map(
+              (e) => KeepAliveWrapper(
+                child: Builder(
+                  builder: (context) => Obx(
+                    () => tabViewBuilder(
+                      context,
+                      e.index,
+                      _controller.rules[e.index],
                     ),
                   ),
-                )
-                .toList(),
-          ),
-          Expanded(
-            child: tabBarView(
-              controller: _controller.tabController,
-              children: DmBlockType.values
-                  .map(
-                    (e) => KeepAliveWrapper(
-                      child: Obx(
-                        () =>
-                            tabViewBuilder(e.index, _controller.rules[e.index]),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
+                ),
+              ),
+            )
+            .toList(),
       ),
       fab: Padding(
         padding: .only(
           right: kFloatingActionButtonMargin + padding.right,
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
-        child: FloatingActionButton(
+        child: MxCircleIsland(
+          size: 56,
+          haptic: false,
           tooltip: '添加',
           onPressed: () => _showAddDialog(
             DmBlockType.values[_controller.tabController.index],
           ),
-          child: const Icon(Icons.add),
+          icon: const Icon(Icons.add),
         ),
       ),
     );
   }
 
-  Widget tabViewBuilder(int tabIndex, List<SimpleRule> list) {
+  Widget tabViewBuilder(
+    BuildContext tabContext,
+    int tabIndex,
+    List<SimpleRule> list,
+  ) {
     if (list.isEmpty) {
       return scrollableError;
     }
     return ListView.builder(
       itemCount: list.length,
-      padding: .only(bottom: padding.bottom + 100),
+      padding: .only(
+        top: ToolbarScrollInset.of(tabContext)?.extent ?? 0,
+        bottom: padding.bottom + 100,
+      ),
       itemBuilder: (context, itemIndex) {
         final SimpleRule item = list[itemIndex];
         final child = iconButton(

@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -102,10 +104,17 @@ class _FullScreenScState extends State<FullScreenSc> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(
+      appBar: MxProgressiveAppBar(
+        titleSpacing: 4,
         title: Row(
           children: [
-            const Text('全屏 SuperChat 设置'),
+            const Flexible(
+              child: Text(
+                '全屏 SuperChat 设置',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             Transform.scale(
               scale: 0.8,
               alignment: .centerRight,
@@ -116,7 +125,13 @@ class _FullScreenScState extends State<FullScreenSc> {
             ),
           ],
         ),
-        actions: [TextButton(onPressed: _onReset, child: const Text('重置'))],
+        actions: [
+          MxToolbarActions(
+            children: [
+              TextButton(onPressed: _onReset, child: const Text('重置')),
+            ],
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,

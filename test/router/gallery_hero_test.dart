@@ -105,6 +105,31 @@ void main() {
         isTrue,
       );
       final center = tester.getCenter(find.byType(GalleryViewer));
+      // Re-grabbing during spring return must continue at the painted offset.
+      final viewer = tester.widget<Viewer>(find.byType(Viewer).first);
+      Offset displacement() => tester.getCenter(find.byType(PageView)) - center;
+      viewer.onDragStart!(ScaleStartDetails());
+      viewer.onDragUpdate!(
+        ScaleUpdateDetails(focalPointDelta: const Offset(14, 90)),
+      );
+      await tester.pump();
+      expect(displacement().dx, closeTo(14, .01));
+      expect(displacement().dy, closeTo(90, .01));
+      viewer.onDragEnd!(ScaleEndDetails());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final resting = displacement();
+      expect(resting.dy, inExclusiveRange(0, 90));
+      viewer.onDragStart!(ScaleStartDetails());
+      viewer.onDragUpdate!(
+        ScaleUpdateDetails(focalPointDelta: const Offset(1, 3)),
+      );
+      await tester.pump();
+      expect(displacement().dx, closeTo(resting.dx + 1, .01));
+      expect(displacement().dy, closeTo(resting.dy + 3, .01));
+      viewer.onDragEnd!(ScaleEndDetails());
+      await tester.pumpAndSettle();
+      expect(displacement(), Offset.zero);
       await tester.tapAt(center);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tapAt(center);

@@ -182,7 +182,9 @@ abstract final class Pref {
       MsgUnReadType.values.toSet();
 
   static NavigationBarType get defaultHomePage =>
-      NavigationBarType.values[defaultHomePageIndex];
+      !enableMall && defaultHomePageIndex == NavigationBarType.mall.index
+      ? NavigationBarType.home
+      : NavigationBarType.values[defaultHomePageIndex];
 
   static int get defaultHomePageIndex => _setting.get(
     SettingBoxKey.defaultHomePage,
@@ -841,6 +843,9 @@ abstract final class Pref {
   static bool get advancedMaterials =>
       _setting.get(SettingBoxKey.advancedMaterials, defaultValue: false);
 
+  static bool get liquidGlass =>
+      _setting.get(SettingBoxKey.liquidGlass) == true;
+
   static double get advancedMaterialOpacity => advancedMaterialLightOpacity;
 
   static double get advancedMaterialLightOpacity => (_setting.get(
@@ -1191,6 +1196,23 @@ abstract final class Pref {
 
   static bool get saveReply =>
       _setting.get(SettingBoxKey.saveReply, defaultValue: true);
+
+  static bool get enableMall =>
+      _setting.get(SettingBoxKey.enableMall, defaultValue: true);
+
+  static NavContent get navContent => NavContent.values[
+    _setting.get(SettingBoxKey.navContent, defaultValue: 0) as int
+  ];
+
+  static double get floatingNavHeight =>
+      (_setting.get(SettingBoxKey.floatingNavHeight, defaultValue: 64.0) as num)
+          .clamp(56, 84)
+          .toDouble();
+
+  static double get floatingNavWidth =>
+      (_setting.get(SettingBoxKey.floatingNavWidth, defaultValue: 86.0) as num)
+          .clamp(64, 120)
+          .toDouble();
 
   static bool get floatingNavBar =>
       _setting.get(SettingBoxKey.floatingNavBar, defaultValue: true);

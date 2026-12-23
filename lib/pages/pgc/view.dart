@@ -255,6 +255,7 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                 ];
                 List<int> types = const [102, 2, 5, 3, 7];
                 Get.to(
+                  routeName: '/PgcIndexPage',
                   SimpleScaffold(
                     appBar: AppBar(title: const Text('索引')),
                     body: DefaultTabController(

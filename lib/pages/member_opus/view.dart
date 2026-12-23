@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/skeleton/space_opus.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -93,7 +94,9 @@ class _MemberOpusState extends State<MemberOpus>
                   bottom: kFloatingActionButtonMargin + bottom,
                 ),
                 child: Obx(
-                  () => FloatingActionButton(
+                  () => MxCircleIsland(
+                    size: 56,
+                    haptic: false,
                     onPressed: () => showDialog(
                       context: context,
                       builder: (context) => SimpleDialog(
@@ -129,7 +132,7 @@ class _MemberOpusState extends State<MemberOpus>
                     tooltip:
                         _controller.type.value.text ??
                         _controller.type.value.tabName!,
-                    child: const Icon(size: 20, Icons.sort),
+                    icon: const Icon(size: 20, Icons.sort),
                   ),
                 ),
               ),

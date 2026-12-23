@@ -1,9 +1,8 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
-import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart'
-    show tabBarScrollPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/models/common/later_view_type.dart';
 import 'package:PiliPlus/models_new/later/list.dart';
@@ -68,6 +67,24 @@ class _LaterPageState extends State<LaterPage>
     return Obx(
       () {
         final enableMultiSelect = _baseCtr.enableMultiSelect.value;
+        final tabs = TabBar(
+          // isScrollable: true,
+          // tabAlignment: TabAlignment.start,
+          controller: _tabController,
+          tabs: LaterViewType.values.map((item) {
+            final count = _baseCtr.counts[item.index];
+            return Tab(
+              text: '${item.title}${count != -1 ? '($count)' : ''}',
+            );
+          }).toList(),
+          onTap: (_) {
+            if (!_tabController.indexIsChanging) {
+              currCtr().scrollController.animToTop();
+            } else if (enableMultiSelect) {
+              currCtr(_tabController.previousIndex).handleSelect();
+            }
+          },
+        );
         return popScope(
           canPop: !enableMultiSelect,
           onPopInvokedWithResult: (didPop, result) {
@@ -76,7 +93,6 @@ class _LaterPageState extends State<LaterPage>
             }
           },
           child: SimpleScaffold(
-            appBar: _buildAppbar(enableMultiSelect),
             fab: Padding(
               padding: .only(
                 right: kFloatingActionButtonMargin + padding.right,
@@ -96,7 +112,9 @@ class _LaterPageState extends State<LaterPage>
                               _baseCtr.setIsPlayAll(
                                 details.localPosition.dx < _baseCtr.dx,
                               ),
-                          child: FloatingActionButton(
+                          child: MxCircleIsland(
+                            size: 56,
+                            haptic: false,
                             onPressed: () {
                               if (_baseCtr.isPlayAll.value) {
                                 currCtr().toViewPlayAll();
@@ -105,7 +123,7 @@ class _LaterPageState extends State<LaterPage>
                               }
                             },
                             tooltip: '播放全部',
-                            child: const Icon(Icons.playlist_play),
+                            icon: const Icon(Icons.playlist_play),
                           ),
                         ),
                       )
@@ -113,40 +131,24 @@ class _LaterPageState extends State<LaterPage>
               ),
             ),
             body: ViewSafeArea(
-              child: Column(
-                children: [
-                  TabBar(
-                    // isScrollable: true,
-                    // tabAlignment: TabAlignment.start,
-                    controller: _tabController,
-                    tabs: LaterViewType.values.map((item) {
-                      final count = _baseCtr.counts[item.index];
-                      return Tab(
-                        text: '${item.title}${count != -1 ? '($count)' : ''}',
-                      );
-                    }).toList(),
-                    onTap: (_) {
-                      if (!_tabController.indexIsChanging) {
-                        currCtr().scrollController.animToTop();
-                      } else if (enableMultiSelect) {
-                        currCtr(_tabController.previousIndex).handleSelect();
-                      }
-                    },
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      physics: enableMultiSelect
-                          ? const NeverScrollableScrollPhysics()
-                          : tabBarScrollPhysics,
-                      controller: _tabController,
-                      horizontalDragGestureRecognizer:
-                          CustomHorizontalDragGestureRecognizer.new,
-                      children: LaterViewType.values
-                          .map((item) => item.page)
-                          .toList(),
-                    ),
-                  ),
-                ],
+              child: ScrollUnderToolbar(
+                extent: MxProgressiveScaffold.topInsetOf(
+                  context,
+                  bottomHeight: tabs.preferredSize.height,
+                ),
+                controller: _tabController,
+                lockTabs: enableMultiSelect,
+                toolbar: Column(
+                  children: [_buildAppbar(enableMultiSelect), tabs],
+                ),
+                pages: LaterViewType.values.map((item) => item.page).toList(),
+                underlaps: {
+                  for (final type in LaterViewType.values) type.index,
+                },
+                leadingSpaces: const {},
+                backdropGradient: MxProgressiveBlurBackdrop.toolbarGradient(
+                  context,
+                ),
               ),
             ),
           ),

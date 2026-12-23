@@ -1,8 +1,9 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/models_new/live/live_info_by_user/shield_user_list.dart';
 import 'package:PiliPlus/pages/live_dm_block/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
@@ -29,36 +30,34 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
   @override
   Widget build(BuildContext context) {
     padding = MediaQuery.viewPaddingOf(context);
-    Widget tabBar = TabBar(
-      controller: _controller.tabController,
-      tabs: const [
-        Tab(text: '关键词'),
-        Tab(text: '用户'),
-      ],
-    );
-
-    Widget view = tabBarView(
-      hitTestBehavior: .translucent,
-      controller: _controller.tabController,
-      children: [
-        KeepAliveWrapper(
-          child: Obx(() => _buildKeyword(_controller.keywordList)),
-        ),
-        KeepAliveWrapper(
-          child: Obx(() => _buildKeyword(_controller.shieldUserList)),
-        ),
-      ],
-    );
-
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('弹幕屏蔽')),
       body: Padding(
         padding: .only(left: padding.left, right: padding.right),
-        child: Column(
-          children: [
-            tabBar,
-            Expanded(child: view),
+        child: MxTabbedToolbar(
+          title: const Text('弹幕屏蔽'),
+          tabs: TabBar(
+            controller: _controller.tabController,
+            tabs: const [
+              Tab(text: '关键词'),
+              Tab(text: '用户'),
+            ],
+          ),
+          pages: [
+            KeepAliveWrapper(
+              child: Builder(
+                builder: (context) =>
+                    Obx(() => _buildKeyword(context, _controller.keywordList)),
+              ),
+            ),
+            KeepAliveWrapper(
+              child: Builder(
+                builder: (context) => Obx(
+                  () => _buildKeyword(context, _controller.shieldUserList),
+                ),
+              ),
+            ),
           ],
+          hitTestBehavior: .translucent,
         ),
       ),
       fab: Padding(
@@ -66,22 +65,24 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
           right: kFloatingActionButtonMargin + padding.right,
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
-        child: FloatingActionButton(
+        child: MxCircleIsland(
+          size: 56,
+          haptic: false,
           tooltip: '添加',
           onPressed: _addShieldKeyword,
-          child: const Icon(Icons.add),
+          icon: const Icon(Icons.add),
         ),
       ),
     );
   }
 
-  Widget _buildKeyword(List list) {
+  Widget _buildKeyword(BuildContext tabContext, List list) {
     if (list.isEmpty) {
       return scrollableError;
     }
     return SingleChildScrollView(
       padding: EdgeInsets.only(
-        top: 12,
+        top: 12 + (ToolbarScrollInset.of(tabContext)?.extent ?? 0),
         left: 12,
         right: 12,
         bottom: padding.bottom + 100,

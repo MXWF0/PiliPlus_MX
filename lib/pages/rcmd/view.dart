@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
@@ -145,12 +147,12 @@ class _RcmdPageState extends State<RcmdPage>
                         ),
                       if (hasFresh && showFab) const SizedBox(height: 8),
                       if (showFab)
-                        FloatingActionButton(
+                        MxCircleIsland(
+                          size: 56,
+                          haptic: false,
                           tooltip: '刷新',
                           onPressed: controller.toTopAndRefresh,
-                          backgroundColor: colorScheme.secondaryContainer,
-                          foregroundColor: colorScheme.onSecondaryContainer,
-                          child: const Icon(Icons.refresh),
+                          icon: const Icon(Icons.refresh),
                         ),
                     ],
                   ),

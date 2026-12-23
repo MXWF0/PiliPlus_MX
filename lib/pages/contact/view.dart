@@ -1,5 +1,6 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/fan/view.dart';
 import 'package:PiliPlus/pages/follow/child/child_view.dart';
 import 'package:PiliPlus/pages/follow_search/view.dart';
@@ -41,51 +42,46 @@ class _ContactPageState extends State<ContactPage>
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(
+      body: MxTabbedToolbar(
         title: const Text('通讯录'),
         actions: [
-          IconButton(
-            onPressed: () async {
-              final UserModel? userModel = await Navigator.of(context).push(
-                GetPageRoute(
-                  page: () => FollowSearchPage(
-                    mid: mid,
-                    isFromSelect: widget.isFromSelect,
-                  ),
-                ),
-              );
-              if (userModel != null) {
-                Get.back(result: userModel);
-              }
-            },
-            icon: const Icon(Icons.search),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _controller,
-            tabs: const [
-              Tab(text: '我的关注'),
-              Tab(text: '我的粉丝'),
+          MxToolbarActions(
+            children: [
+              IconButton(
+                onPressed: () async {
+                  final UserModel? userModel = await Navigator.of(context).push(
+                    GetPageRoute(
+                      settings: const RouteSettings(name: '/followSearch'),
+                      page: () => FollowSearchPage(
+                        mid: mid,
+                        isFromSelect: widget.isFromSelect,
+                      ),
+                    ),
+                  );
+                  if (userModel != null) {
+                    Get.back(result: userModel);
+                  }
+                },
+                icon: const Icon(Icons.search),
+              ),
             ],
           ),
-          Expanded(
-            child: tabBarView(
-              controller: _controller,
-              children: [
-                FollowChildPage(
-                  mid: mid,
-                  onSelect: widget.isFromSelect ? onSelect : null,
-                ),
-                FansPage(
-                  showName: false,
-                  onSelect: widget.isFromSelect ? onSelect : null,
-                ),
-              ],
-            ),
+        ],
+        tabs: TabBar(
+          controller: _controller,
+          tabs: const [
+            Tab(text: '我的关注'),
+            Tab(text: '我的粉丝'),
+          ],
+        ),
+        pages: [
+          FollowChildPage(
+            mid: mid,
+            onSelect: widget.isFromSelect ? onSelect : null,
+          ),
+          FansPage(
+            showName: false,
+            onSelect: widget.isFromSelect ? onSelect : null,
           ),
         ],
       ),

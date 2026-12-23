@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/pgc_review_type.dart';
@@ -112,7 +113,9 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               MediaQuery.viewPaddingOf(context).bottom +
               kFloatingActionButtonMargin,
         ),
-        child: FloatingActionButton(
+        child: MxCircleIsland(
+          size: 56,
+          haptic: false,
           onPressed: () => showDialog(
             context: context,
             builder: (context) => SimpleDialog(
@@ -151,7 +154,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               ],
             ),
           ),
-          child: const Icon(Icons.edit),
+          icon: const Icon(Icons.edit),
         ),
       ),
     );

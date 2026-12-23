@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -41,7 +42,9 @@ class _FavTopicPageState extends State<FavTopicPage>
             padding: EdgeInsets.only(
               left: Style.safeSpace,
               right: Style.safeSpace,
-              top: Style.safeSpace,
+              top:
+                  (ToolbarScrollInset.of(context)?.extent ?? 0) +
+                  Style.safeSpace,
               bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
             ),
             sliver: Obx(

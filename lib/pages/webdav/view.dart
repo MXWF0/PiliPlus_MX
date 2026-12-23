@@ -1,4 +1,4 @@
-import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
@@ -57,86 +57,86 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
           bottom: padding.bottom + 100,
         ),
         children: [
-            WeekoSection(
-              title: '服务器配置',
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  spacing: 12,
-                  children: [
-                    mxSettingTarget(
+          WeekoSection(
+            title: '服务器配置',
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                spacing: 12,
+                children: [
+                  mxSettingTarget(
+                    widget.highlightKey,
+                    'webdavSetting:地址',
+                    TextField(
+                      controller: _uriCtr,
+                      decoration: WeekoStyle.field(context, '地址'),
+                    ),
+                  ),
+                  TextField(
+                    controller: _usernameCtr,
+                    decoration: WeekoStyle.field(context, '用户'),
+                  ),
+                  TextField(
+                    controller: _passwordCtr,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: WeekoStyle.field(
+                      context,
+                      '密码',
+                      suffixIcon: IconButton(
+                        tooltip: _obscureText ? '显示密码' : '隐藏密码',
+                        onPressed: () =>
+                            setState(() => _obscureText = !_obscureText),
+                        icon: _obscureText
+                            ? const Icon(Icons.visibility)
+                            : const Icon(Icons.visibility_off),
+                      ),
+                    ),
+                    obscureText: _obscureText,
+                  ),
+                  TextField(
+                    controller: _directoryCtr,
+                    decoration: WeekoStyle.field(context, '路径'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: WeekoStyle.sectionSpacing),
+          WeekoSection(
+            title: '同步操作',
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: mxSettingTarget(
                       widget.highlightKey,
-                      'webdavSetting:地址',
-                      TextField(
-                        controller: _uriCtr,
-                        decoration: WeekoStyle.field(context, '地址'),
+                      'webdavSetting:备份设置',
+                      TextButton(
+                        style: WeekoStyle.actionStyle(context, filled: true),
+                        onPressed: WebDav().backup,
+                        child: const Text('备份设置'),
                       ),
                     ),
-                    TextField(
-                      controller: _usernameCtr,
-                      decoration: WeekoStyle.field(context, '用户'),
-                    ),
-                    TextField(
-                      controller: _passwordCtr,
-                      autofillHints: const [AutofillHints.password],
-                      decoration: WeekoStyle.field(
-                        context,
-                        '密码',
-                        suffixIcon: IconButton(
-                          tooltip: _obscureText ? '显示密码' : '隐藏密码',
-                          onPressed: () =>
-                              setState(() => _obscureText = !_obscureText),
-                          icon: _obscureText
-                              ? const Icon(Icons.visibility)
-                              : const Icon(Icons.visibility_off),
-                        ),
+                  ),
+                  Expanded(
+                    child: mxSettingTarget(
+                      widget.highlightKey,
+                      'webdavSetting:恢复设置',
+                      TextButton(
+                        style: WeekoStyle.actionStyle(context, filled: true),
+                        onPressed: WebDav().restore,
+                        child: const Text('恢复设置'),
                       ),
-                      obscureText: _obscureText,
                     ),
-                    TextField(
-                      controller: _directoryCtr,
-                      decoration: WeekoStyle.field(context, '路径'),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: WeekoStyle.sectionSpacing),
-            WeekoSection(
-              title: '同步操作',
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: mxSettingTarget(
-                        widget.highlightKey,
-                        'webdavSetting:备份设置',
-                        TextButton(
-                          style: WeekoStyle.actionStyle(context, filled: true),
-                          onPressed: WebDav().backup,
-                          child: const Text('备份设置'),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: mxSettingTarget(
-                        widget.highlightKey,
-                        'webdavSetting:恢复设置',
-                        TextButton(
-                          style: WeekoStyle.actionStyle(context, filled: true),
-                          onPressed: WebDav().restore,
-                          child: const Text('恢复设置'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
     final fab = Padding(
       padding: .only(
@@ -144,14 +144,11 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
         bottom: kFloatingActionButtonMargin + padding.bottom,
       ),
       child: ViewInsetsSafeArea(
-        child: FloatingActionButton(
+        child: MxCircleIsland(
+          size: 56,
+          haptic: false,
           tooltip: '保存 WebDAV 设置',
-          shape: const G2ShapeBorder(radius: WeekoStyle.smallCardRadius),
-          elevation: 0,
-          focusElevation: 0,
-          hoverElevation: 0,
-          highlightElevation: 0,
-          child: const Icon(Icons.save),
+          icon: const Icon(Icons.save),
           onPressed: () async {
             await GStorage.setting.putAll({
               SettingBoxKey.webdavUri: _uriCtr.text,

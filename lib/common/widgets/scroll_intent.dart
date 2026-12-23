@@ -49,7 +49,9 @@ class ScrollVisibility {
   static const hideDistance = 24.0;
   static const showDistance = 48.0;
   static const duration = Duration(milliseconds: 180);
-  static const curve = Curves.easeInOut;
+  // Continue the drag promptly, then brake gently without overshooting the
+  // available height. Home, bottom navigation and floating controls share it.
+  static const curve = Cubic(.22, .38, .32, 1);
 
   double _distance = 0;
   ScrollDirection? _accepted;
@@ -66,7 +68,11 @@ class ScrollVisibility {
     return _accepted = ScrollDirection.forward;
   }
 
-  ScrollDirection? updateDelta(double delta, {bool atTop = false}) {
+  ScrollDirection? updateDelta(
+    double delta, {
+    bool atTop = false,
+    bool tracking = false,
+  }) {
     if (atTop && delta < 0) return _revealAtTop();
     if (delta == 0) return null;
     if (_distance.sign != delta.sign) {
@@ -74,8 +80,10 @@ class ScrollVisibility {
       _accepted = null;
     }
     _distance += delta;
-    if (_distance >= hideDistance) _accepted = .reverse;
-    if (_distance <= -showDistance) _accepted = .forward;
+    // Once partially collapsed, let the next real drag take over immediately.
+    // At either end retain the dead zone against involuntary finger movement.
+    if (_distance >= (tracking ? 0 : hideDistance)) _accepted = .reverse;
+    if (_distance <= (tracking ? 0 : -showDistance)) _accepted = .forward;
     return _accepted;
   }
 
@@ -95,7 +103,10 @@ class ScrollVisibility {
       ? 0
       : extent;
 
-  ScrollDirection? update(ScrollNotification notification) {
+  ScrollDirection? update(
+    ScrollNotification notification, {
+    bool tracking = false,
+  }) {
     if (notification.metrics.axis != Axis.vertical) return null;
     if (notification.metrics.extentBefore == 0 &&
         (notification is OverscrollNotification &&
@@ -119,6 +130,7 @@ class ScrollVisibility {
       return updateDelta(
         metrics.pixels.clamp(metrics.minScrollExtent, metrics.maxScrollExtent) -
             before.clamp(metrics.minScrollExtent, metrics.maxScrollExtent),
+        tracking: tracking && notification.dragDetails != null,
       );
     } else if (notification is ScrollEndNotification) {
       return finish(atTop: notification.metrics.extentBefore == 0);

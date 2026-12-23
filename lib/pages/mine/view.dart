@@ -211,59 +211,63 @@ class _MediaPageState extends CommonPageState<MinePage>
               child: MxBackIsland(),
             )
           : const SizedBox.shrink(),
-      right: Row(
-        spacing: 8,
-        mainAxisSize: .min,
-        children: [
-          if (!_mainController.hasHome) ...[
-            MxCircleIsland(
-              tooltip: '搜索',
-              onPressed: () => Get.toNamed('/search'),
-              icon: const Icon(Icons.search),
-            ),
-            msgBadge(_mainController),
-          ],
-          MxCapsuleIsland(
-            children: [
-              if (Pref.saveReply && GStorage.reply != null)
-                MxIslandAction(
-                  tooltip: '评论记录',
-                  onPressed: () => Get.toNamed('/myReply'),
-                  icon: const Icon(Icons.message_outlined),
-                ),
-              Obx(
-                () {
-                  final anonymity = MineController.anonymity.value;
-                  return MxIslandAction(
-                    tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
-                    onPressed: MineController.onChangeAnonymity,
-                    icon: anonymity
-                        ? const Icon(MdiIcons.incognito)
-                        : const Icon(MdiIcons.incognitoOff),
-                  );
-                },
+      right: MxCoverActions(
+        child: Row(
+          spacing: 8,
+          mainAxisSize: .min,
+          children: [
+            if (!_mainController.hasHome) ...[
+              MxCircleIsland(
+                tooltip: '搜索',
+                onPressed: () => Get.toNamed('/search'),
+                icon: const Icon(Icons.search),
               ),
-              MxIslandAction(
-                tooltip: '切换账号',
-                onPressed: () => LoginPageController.switchAccountDialog(context),
-                icon: const Icon(Icons.switch_account_outlined),
-              ),
-              Obx(
-                () => MxIslandAction(
-                  tooltip: '切换至${controller.nextThemeType.label}主题',
-                  onPressed: controller.onChangeTheme,
-                  icon: controller.themeType.value.icon,
-                ),
-              ),
+              msgBadge(_mainController),
             ],
-          ),
-          MxCircleIsland(
-            tooltip: '设置',
-            onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 14),
-        ],
+            MxCapsuleIsland(
+              children: [
+                if (Pref.saveReply && GStorage.reply != null)
+                  MxIslandAction(
+                    tooltip: '评论记录',
+                    onPressed: () => Get.toNamed('/myReply'),
+                    icon: const Icon(Icons.message_outlined),
+                  ),
+                Obx(
+                  () {
+                    final anonymity = MineController.anonymity.value;
+                    return MxIslandAction(
+                      tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
+                      onPressed: MineController.onChangeAnonymity,
+                      icon: anonymity
+                          ? const Icon(MdiIcons.incognito)
+                          : const Icon(MdiIcons.incognitoOff),
+                    );
+                  },
+                ),
+                MxIslandAction(
+                  tooltip: '切换账号',
+                  onPressed: () =>
+                      LoginPageController.switchAccountDialog(context),
+                  icon: const Icon(Icons.switch_account_outlined),
+                ),
+                Obx(
+                  () => MxIslandAction(
+                    tooltip: '切换至${controller.nextThemeType.label}主题',
+                    onPressed: controller.onChangeTheme,
+                    icon: controller.themeType.value.icon,
+                  ),
+                ),
+              ],
+            ),
+            MxCircleIsland(
+              tooltip: '设置',
+              onPressed: () =>
+                  Get.toNamed('/setting', preventDuplicates: false),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            const SizedBox(width: 14),
+          ],
+        ),
       ),
     );
   }

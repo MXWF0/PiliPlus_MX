@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/widgets/motion/settle_curve.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
-const Curve _kExpandCurve = Cubic(.20, .78, .25, 1);
+const Curve _kExpandCurve = SettleCurve();
 
 enum SearchOpening { immediate }
 
@@ -37,7 +38,7 @@ final class SearchExpansion {
   static SearchExpansion? capture({
     required BuildContext context,
     required GlobalKey barKey,
-    required GlobalKey promptKey,
+    required GlobalKey? promptKey,
     required GlobalKey iconKey,
     required Color color,
     required Color iconColor,
@@ -48,7 +49,7 @@ final class SearchExpansion {
     final overlay = Navigator.maybeOf(context)?.overlay?.context
         .findRenderObject();
     final bar = barKey.currentContext?.findRenderObject();
-    final prompt = promptKey.currentContext?.findRenderObject();
+    final prompt = promptKey?.currentContext?.findRenderObject();
     final icon = iconKey.currentContext?.findRenderObject();
     if (overlay is! RenderBox ||
         !overlay.attached ||
@@ -56,9 +57,10 @@ final class SearchExpansion {
         bar is! RenderBox ||
         !bar.attached ||
         !bar.hasSize ||
-        prompt is! RenderParagraph ||
-        !prompt.attached ||
-        !prompt.hasSize ||
+        (promptKey != null &&
+            (prompt is! RenderParagraph ||
+                !prompt.attached ||
+                !prompt.hasSize)) ||
         icon is! RenderBox ||
         !icon.attached ||
         !icon.hasSize) {
@@ -76,11 +78,10 @@ final class SearchExpansion {
         rect.bottom > overlay.size.height) {
       return null;
     }
-    final baseline = prompt.getDryBaseline(
-      prompt.constraints,
-      TextBaseline.alphabetic,
-    );
-    if (baseline == null) return null;
+    final baseline = prompt is RenderParagraph
+        ? prompt.getDryBaseline(prompt.constraints, TextBaseline.alphabetic)
+        : null;
+    if (promptKey != null && baseline == null) return null;
     return SearchExpansion(
       source: BorderRadius.circular(radius ?? rect.height / 2).toRRect(rect),
       viewport: overlay.size,
@@ -89,12 +90,22 @@ final class SearchExpansion {
       iconColor: iconColor,
       iconData: iconData,
       sourceBorder: sourceBorder,
-      prompt: (
-        span: prompt.text,
-        baseline: prompt.localToGlobal(Offset(0, baseline), ancestor: overlay),
-        width: prompt.size.width,
-        scaler: prompt.textScaler,
-      ),
+      prompt: prompt is RenderParagraph && baseline != null
+          ? (
+              span: prompt.text,
+              baseline: prompt.localToGlobal(
+                Offset(0, baseline),
+                ancestor: overlay,
+              ),
+              width: prompt.size.width,
+              scaler: prompt.textScaler,
+            )
+          : (
+              span: const TextSpan(text: ''),
+              baseline: rect.center,
+              width: 0,
+              scaler: MediaQuery.textScalerOf(context),
+            ),
     );
   }
 }
@@ -108,7 +119,7 @@ class SearchExpansionTransitionsBuilder extends PageTransitionsBuilder {
   final bool immediate;
   final bool staged;
   static const contentHandoff = Interval(.68, .93, curve: Curves.easeOut);
-  static const fieldHandoff = Threshold(.86);
+  static const fieldHandoff = Interval(.86, .97, curve: Curves.easeInOut);
   static const iconHandoff = Interval(.88, .98, curve: Curves.easeOut);
 
   @override
@@ -127,16 +138,15 @@ class SearchExpansionTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (immediate) return child;
+    if (immediate || MediaQuery.disableAnimationsOf(context)) return child;
     // GetX also calls this builder for the route underneath the search page.
     if (route.settings.arguments is! SearchExpansion) {
-      if (MediaQuery.disableAnimationsOf(context)) return child;
       return AnimatedBuilder(
         animation: secondaryAnimation,
         child: child,
         builder: (context, child) {
           final t = secondaryAnimation.value;
-          final progress = Curves.easeOutCubic.transform(t);
+          final progress = _kExpandCurve.transform(t);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -172,8 +182,7 @@ class SearchExpansionTransitionsBuilder extends PageTransitionsBuilder {
       child: child,
       builder: (context, child) {
         final t = animation.value;
-        final progress = (staged ? Curves.easeInOutCubic : _kExpandCurve)
-            .transform(t);
+        final progress = _kExpandCurve.transform(t);
         final clipper = _SearchPanelClipper(expansion.source, t, staged);
         return ClipRRect(
           clipper: clipper,
@@ -311,7 +320,7 @@ class _SearchHeaderPainter extends CustomPainter {
         : null;
     if (hint is RenderParagraph && hintBaseline != null && viewport.attached) {
       final textProgress = clipper.staged
-          ? const Interval(0, .79, curve: Curves.easeInOutCubic).transform(time)
+          ? const Interval(0, .79, curve: _kExpandCurve).transform(time)
           : progress;
       final targetBaseline = hint.localToGlobal(
         Offset(
@@ -403,7 +412,7 @@ class _SearchHeaderPainter extends CustomPainter {
       final travel = const Interval(
         .23,
         .88,
-        curve: Curves.easeInOutCubic,
+        curve: _kExpandCurve,
       ).transform(time);
       var icon = Rect.lerp(
         expansion.icon,
@@ -483,7 +492,7 @@ class _SearchPanelClipper extends CustomClipper<RRect> {
   RRect getClip(Size size) {
     if (time == 0) return source;
     final p = _kExpandCurve.transform(time);
-    const ease = Curves.easeInOutCubic;
+    const ease = _kExpandCurve;
     // Settle the horizontal bounds before extending the full page vertically.
     final center = staged
         ? const Interval(0, .24, curve: ease).transform(time)

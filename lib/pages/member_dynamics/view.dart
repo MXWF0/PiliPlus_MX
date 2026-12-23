@@ -1,6 +1,6 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
@@ -45,8 +45,8 @@ class _MemberDynamicsPageState extends State<MemberDynamicsPage>
     super.build(context);
     final padding = MediaQuery.viewPaddingOf(context);
     return widget.mid == null
-        ? SimpleScaffold(
-            appBar: AppBar(title: const Text('我的动态')),
+        ? MxProgressiveScaffold(
+            title: const Text('我的动态'),
             body: Padding(
               padding: EdgeInsets.only(
                 left: padding.left,
@@ -64,6 +64,7 @@ class _MemberDynamicsPageState extends State<MemberDynamicsPage>
     child: CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        if (widget.mid == null) const MxToolbarSpacer(),
         SliverPadding(
           padding: EdgeInsets.only(bottom: padding.bottom + 100),
           sliver: buildPage(

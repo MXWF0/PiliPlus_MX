@@ -1,3 +1,6 @@
+import 'package:PiliPlus/common/widgets/advanced_materials.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -21,20 +24,15 @@ class ActionRowLineItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
-    const shape = G2ShapeBorder(radius: WeekoStyle.controlRadius);
+    final OutlinedBorder shape = AdvancedMaterials.isEnabled(context)
+        ? const StadiumBorder()
+        : const G2ShapeBorder(radius: WeekoStyle.controlRadius);
     final fgColor = selectStatus
         ? colorScheme.primary
         : colorScheme.onSurfaceVariant;
-    return Material(
-      color: selectStatus
-          ? WeekoStyle.accentFill(colorScheme)
-          : WeekoStyle.tonal(
-              colorScheme.surfaceContainerLow,
-              colorScheme.onSurface,
-              .05,
-            ),
+    return _PlayerAction(
+      selected: selectStatus,
       shape: shape,
-      clipBehavior: .antiAlias,
       child: InkWell(
         customBorder: shape,
         onTap: () {
@@ -80,14 +78,8 @@ class ActionIconItem extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: WeekoStyle.tonal(
-          colorScheme.surfaceContainerLow,
-          colorScheme.onSurface,
-          .05,
-        ),
+      child: _PlayerAction(
         shape: const CircleBorder(),
-        clipBehavior: .antiAlias,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () {
@@ -104,6 +96,35 @@ class ActionIconItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PlayerAction extends StatelessWidget {
+  const _PlayerAction({
+    required this.shape,
+    required this.child,
+    this.selected = false,
+  });
+  final OutlinedBorder shape;
+  final Widget child;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final fill = selected ? WeekoStyle.accentFill(colors) : Colors.transparent;
+    final glass = AdvancedMaterials.isEnabled(context);
+    final button = Material(
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      color: glass || selected
+          ? fill
+          : WeekoStyle.tonal(colors.surfaceContainerLow, colors.onSurface, .05),
+      child: child,
+    );
+    return MxPressMotion(
+      child: glass ? MxIslandSurface(shape: shape, child: button) : button,
     );
   }
 }

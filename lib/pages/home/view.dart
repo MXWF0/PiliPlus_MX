@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
+import 'package:PiliPlus/mx/design/mx_dual_toolbar.dart';
 import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/mx/feeds/recommendation_rules_sheet.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -36,6 +37,7 @@ class _HomePageState extends CommonPageState<HomePage>
   final _searchCapsuleKey = GlobalKey();
   final _searchIconKey = GlobalKey();
   final _searchPromptKey = GlobalKey();
+  final _categoryScroll = ValueNotifier(0);
 
   @override
   bool get restoreBarsOnTickerResume => false;
@@ -88,6 +90,7 @@ class _HomePageState extends CommonPageState<HomePage>
 
   @override
   void dispose() {
+    _categoryScroll.dispose();
     _navigation.removeListener(_updateNavigation);
     _homeController.tabController.removeListener(_restoreBarsOnTabChange);
     super.dispose();
@@ -118,8 +121,20 @@ class _HomePageState extends CommonPageState<HomePage>
             onPressed: () => showRecommendationRules(context),
           )
         : null;
+    final showToolbar =
+        !_mainController.useSideBar && MediaQuery.isPortraitOf(context);
+    final dual = showToolbar && tabs.length > 1;
+    void select(int index) {
+      feedBack();
+      if (!_homeController.tabController.indexIsChanging) {
+        _homeController.animateToTop();
+      }
+    }
+
     Widget tabBar;
-    if (tabs.length > 1) {
+    if (dual) {
+      tabBar = const SizedBox.shrink();
+    } else if (tabs.length > 1) {
       tabBar = Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: SizedBox(
@@ -146,12 +161,7 @@ class _HomePageState extends CommonPageState<HomePage>
                     fontWeight: FontWeight.w700,
                   ),
                   unselectedLabelStyle: Theme.of(context).textTheme.titleSmall,
-                  onTap: (_) {
-                    feedBack();
-                    if (!_homeController.tabController.indexIsChanging) {
-                      _homeController.animateToTop();
-                    }
-                  },
+                  onTap: select,
                 ),
               ),
               ?filterAction,
@@ -178,14 +188,37 @@ class _HomePageState extends CommonPageState<HomePage>
     };
     final tabExtent = tabs.length > 1 || showFilter ? 46.0 : 6.0;
     final topPadding = MediaQuery.paddingOf(context).top;
-    final showToolbar =
-        !_mainController.useSideBar && MediaQuery.isPortraitOf(context);
-    final topBar = showToolbar ? _topBarContent() : null;
-    final animate = topBar != null && _homeController.hideTopBar;
-    final animatedTopBar = animate ? RepaintBoundary(child: topBar) : null;
-    Widget toolbar(Widget? bar) => Padding(
+    final topBar = showToolbar && !dual ? _topBarContent() : null;
+    final animate = showToolbar && _homeController.hideTopBar;
+    final animatedTopBar = animate && topBar != null
+        ? RepaintBoundary(child: topBar)
+        : topBar;
+    final labels = [for (final tab in tabs) tab.label];
+    Widget toolbar(double offset) => Padding(
       padding: EdgeInsets.only(top: topPadding),
-      child: Column(children: [?bar, tabBar]),
+      child: dual
+          ? MxDualToolbar(
+              controller: _homeController.tabController,
+              labels: labels,
+              toolbar: _topBarContent(
+                MxDualToolbar.widthCurve.transform(
+                  (offset / Style.topBarHeight).clamp(0.0, 1.0),
+                ),
+              ),
+              trailing: filterAction,
+              dismissOnScroll: _categoryScroll,
+              onSelect: select,
+              collapse: (offset / Style.topBarHeight).clamp(0.0, 1.0),
+            )
+          : Column(
+              children: [
+                if (animatedTopBar != null)
+                  animate
+                      ? _offsetTopBar(animatedTopBar, offset)
+                      : animatedTopBar,
+                tabBar,
+              ],
+            ),
     );
     return onBuild(
       ScrollUnderToolbar(
@@ -196,21 +229,21 @@ class _HomePageState extends CommonPageState<HomePage>
         underlaps: underlaps,
         leadingSpaces: leadingSpaces,
         keepBackdropAtTop: true,
-        toolbar: toolbar(topBar),
-        toolbarAtOffset: animatedTopBar != null
-            ? (offset) => toolbar(_offsetTopBar(animatedTopBar, offset))
-            : null,
+        toolbar: toolbar(0),
+        collapseExtent: dual && animate ? Style.topBarHeight : 0,
+        onVerticalDrag: dual ? () => _categoryScroll.value++ : null,
+        toolbarAtOffset: animate ? toolbar : null,
         animateOffset: animate ? _animateTopBarOffset : null,
       ),
     );
   }
 
-  Widget _topBarContent() {
+  Widget _topBarContent([double fold = 0]) {
     const padding = EdgeInsets.fromLTRB(14, 4, 14, 0);
     final child = Row(
       children: [
-        searchBar(),
-        const SizedBox(width: 8),
+        searchBar(fold),
+        SizedBox(width: 8 - 4 * fold),
         msgBadge(_mainController, homeToolbar: true),
         userAvatar(
           homeToolbar: true,
@@ -278,42 +311,66 @@ class _HomePageState extends CommonPageState<HomePage>
     ),
   );
 
-  Widget searchBar() {
+  Widget searchBar(double fold) {
     final foreground = _HomeToolbarControl.foreground(_colorScheme);
+    final reveal =
+        1 - const Interval(.04, .58, curve: Curves.easeInOut).transform(fold);
     return Expanded(
-      child: _HomeToolbarControl(
-        visualKey: _searchCapsuleKey,
-        onTap: _openSearch,
-        child: Row(
-          children: [
-            const SizedBox(width: 13),
-            Icon(
-              MdiIcons.magnify,
-              key: _searchIconKey,
-              size: 18,
-              color: foreground,
-              semanticLabel: '搜索',
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                '搜索视频、UP主',
-                key: _searchPromptKey,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: foreground),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              width: width + (40 - width) * fold,
+              child: _HomeToolbarControl(
+                visualKey: _searchCapsuleKey,
+                onTap: () => _openSearch(compact: reveal == 0),
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    minWidth: width,
+                    maxWidth: width,
+                    child: Row(
+                      children: [
+                        SizedBox(width: 13 - 3.5 * fold),
+                        Icon(
+                          MdiIcons.magnify,
+                          key: _searchIconKey,
+                          size: 18 + 3 * fold,
+                          color: foreground,
+                          semanticLabel: '搜索',
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Opacity(
+                            opacity: reveal,
+                            child: Text(
+                              '搜索视频、UP主',
+                              key: _searchPromptKey,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: foreground),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  void _openSearch() {
+  void _openSearch({required bool compact}) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
-    final source = _searchCapsuleKey.currentContext;
+    final barKey = _searchCapsuleKey;
+    final source = barKey.currentContext;
     final immediate =
         MediaQuery.disableAnimationsOf(context) ||
         (Pref.pageTransition == Transition.noTransition &&
@@ -325,8 +382,8 @@ class _HomePageState extends CommonPageState<HomePage>
       final theme = Theme.of(source);
       expansion = SearchExpansion.capture(
         context: source,
-        barKey: _searchCapsuleKey,
-        promptKey: _searchPromptKey,
+        barKey: barKey,
+        promptKey: compact ? null : _searchPromptKey,
         iconKey: _searchIconKey,
         color: Color.alphaBlend(
           material.color ?? theme.canvasColor,
@@ -336,6 +393,7 @@ class _HomePageState extends CommonPageState<HomePage>
         iconData: MdiIcons.magnify,
         sourceBorder: switch (material.shape) {
           StadiumBorder(:final side) => side,
+          CircleBorder(:final side) => side,
           _ => null,
         },
       );
@@ -395,9 +453,12 @@ class _HomeToolbarControl extends StatelessWidget {
                 ),
               )
         : scheme.surfaceContainerHighest;
+    final lens = !circular && AdvancedMaterials.liquidEnabled(context);
     final edge = BorderSide(
       color: glass
-          ? Colors.white.withValues(alpha: light ? 1 : .28)
+          ? Colors.white.withValues(
+              alpha: lens ? (light ? .54 : .19) : (light ? 1 : .28),
+            )
           : Colors.transparent,
       width: borderWidth,
     );
@@ -434,12 +495,25 @@ class _HomeToolbarControl extends StatelessWidget {
                       ]
                     : null,
               ),
-              child: Material(
-                key: visualKey,
-                color: fill,
-                surfaceTintColor: Colors.transparent,
-                shape: shape,
-                child: Center(child: child),
+              child: AdvancedMaterials.capsule(
+                context,
+                Material(
+                  key: visualKey,
+                  color: lens
+                      ? fill.withValues(
+                          alpha: AdvancedMaterials.lensTint(
+                            AdvancedMaterials.resolveOpacity(
+                              .07,
+                              brightness: scheme.brightness,
+                            ),
+                          ),
+                        )
+                      : fill,
+                  surfaceTintColor: Colors.transparent,
+                  shape: shape,
+                  child: Center(child: child),
+                ),
+                enabled: !circular,
               ),
             ),
           ),

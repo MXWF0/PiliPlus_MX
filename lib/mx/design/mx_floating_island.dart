@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
+import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +27,7 @@ Color _islandShadowColor(ColorScheme colors, bool glass) {
   );
 }
 
-class MxCircleIsland extends StatefulWidget {
+class MxCircleIsland extends StatelessWidget {
   const MxCircleIsland({
     super.key,
     required this.icon,
@@ -45,31 +47,18 @@ class MxCircleIsland extends StatefulWidget {
   final Color? foregroundColor;
   final bool haptic;
 
-  @override
-  State<MxCircleIsland> createState() => _MxCircleIslandState();
-}
-
-class _MxCircleIslandState extends State<MxCircleIsland> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
   void _handleTap() {
-    if (widget.onPressed == null) return;
-    if (widget.haptic) {
+    if (haptic) {
       HapticFeedback.selectionClick();
     }
-    widget.onPressed!();
+    onPressed!();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
     final glass = AdvancedMaterials.isEnabled(context);
-    final fg = widget.foregroundColor ?? colors.onSurface;
+    final fg = foregroundColor ?? colors.onSurface;
     final shape = glass
         ? const CircleBorder()
         : CircleBorder(
@@ -89,19 +78,18 @@ class _MxCircleIslandState extends State<MxCircleIsland> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: widget.onPressed == null ? null : _handleTap,
-        onHighlightChanged: _setPressed,
+        onTap: onPressed == null ? null : _handleTap,
         child: Center(
           child: IconTheme(
             data: IconThemeData(size: 20, color: fg),
-            child: widget.icon,
+            child: icon,
           ),
         ),
       ),
     );
 
     Widget button = SizedBox.square(
-      dimension: widget.size,
+      dimension: size,
       child: glass
           ? SurfaceMaterial(
               kind: SurfaceMaterialKind.floatingActionButton,
@@ -110,27 +98,24 @@ class _MxCircleIslandState extends State<MxCircleIsland> {
           : material,
     );
 
-    if (widget.badge != null) {
+    if (badge != null) {
       button = Stack(
         clipBehavior: Clip.none,
         children: [
           button,
-          widget.badge!,
+          badge!,
         ],
       );
     }
 
-    final animated = MediaQuery.disableAnimationsOf(context)
-        ? button
-        : AnimatedScale(
-            scale: _pressed ? 0.92 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOutCubic,
-            child: button,
-          );
+    final animated = MxPressMotion(
+      enabled: onPressed != null,
+      depth: .08,
+      child: button,
+    );
 
-    if (widget.tooltip != null) {
-      return Tooltip(message: widget.tooltip!, child: animated);
+    if (tooltip != null) {
+      return Tooltip(message: tooltip!, child: animated);
     }
     return animated;
   }
@@ -169,19 +154,57 @@ class MxCapsuleIsland extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => MxIslandSurface(
-    child: SizedBox(
-      height: height,
-      child: Padding(
-        padding: padding,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 2,
-          children: children,
+  Widget build(BuildContext context) {
+    final island = MxIslandSurface(
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: padding,
+          child: AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: children,
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+    final route = ModalRoute.of(context);
+    if (route is! PageRoute ||
+        MediaQuery.disableAnimationsOf(context) ||
+        (route.settings.name == '/' &&
+            AdvancedMaterials.liquidEnabled(context))) {
+      return island;
+    }
+    final entry = route.animation!;
+    final cover = route.secondaryAnimation!;
+    return AnimatedBuilder(
+      animation: Listenable.merge([entry, cover]),
+      child: island,
+      builder: (context, child) {
+        // Keep backdrop sampling live. No opacity layers or independent timers.
+        final t = Curves.easeInOut.transform(entry.value.clamp(0.0, 1.0));
+        final away = Curves.easeOut.transform(cover.value.clamp(0.0, 1.0));
+        final lift = 1 - t;
+        return Transform.translate(
+          offset: Offset(0, -5 * lift - 3 * away),
+          child: Transform.scale(
+            alignment: AlignmentDirectional.centerEnd.resolve(
+              Directionality.of(context),
+            ),
+            scale: 1 - .12 * lift - .08 * away + .025 * 4 * t * lift,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// The floating island surface without a fixed height, for multiline controls.
@@ -228,7 +251,7 @@ class MxIslandSurface extends StatelessWidget {
   }
 }
 
-class MxIslandAction extends StatefulWidget {
+class MxIslandAction extends StatelessWidget {
   const MxIslandAction({
     super.key,
     required this.icon,
@@ -244,56 +267,71 @@ class MxIslandAction extends StatefulWidget {
   final Color? foregroundColor;
   final bool haptic;
 
-  @override
-  State<MxIslandAction> createState() => _MxIslandActionState();
-}
-
-class _MxIslandActionState extends State<MxIslandAction> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
   void _handleTap() {
-    if (widget.onPressed == null) return;
-    if (widget.haptic) {
+    if (haptic) {
       HapticFeedback.selectionClick();
     }
-    widget.onPressed!();
+    onPressed!();
   }
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.foregroundColor ?? ColorScheme.of(context).onSurface;
+    final fg = foregroundColor ?? ColorScheme.of(context).onSurface;
     final inner = SizedBox.square(
       dimension: 34,
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: widget.onPressed == null ? null : _handleTap,
-        onHighlightChanged: _setPressed,
+        onTap: onPressed == null ? null : _handleTap,
         child: Center(
           child: IconTheme(
             data: IconThemeData(size: 19, color: fg),
-            child: widget.icon,
+            child: icon,
           ),
         ),
       ),
     );
 
-    final animated = MediaQuery.disableAnimationsOf(context)
-        ? inner
-        : AnimatedScale(
-            scale: _pressed ? 0.88 : 1.0,
-            duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOutCubic,
-            child: inner,
-          );
+    final animated = MxPressMotion(
+      enabled: onPressed != null,
+      depth: .11,
+      child: inner,
+    );
 
-    if (widget.tooltip != null) {
-      return Tooltip(message: widget.tooltip!, child: animated);
+    if (tooltip != null) {
+      return Tooltip(message: tooltip!, child: animated);
     }
     return animated;
+  }
+}
+
+/// Cover routes cross-fade whole pages. Hand off the trailing controls
+/// separately so two live glass surfaces never draw on top of each other.
+class MxCoverActions extends StatelessWidget {
+  const MxCoverActions({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = context
+        .dependOnInheritedWidgetOfExactType<CoverUnderlayProgress>();
+    if (motion == null) return child;
+    return AnimatedBuilder(
+      animation: Listenable.merge([motion.opacity, motion.arrival]),
+      child: child,
+      builder: (context, actions) {
+        final t = (motion.opacity.value * motion.arrival.value * 2 - 1).clamp(
+          0.0,
+          1.0,
+        );
+        final amount = Curves.easeOutCubic.transform(t);
+        return Transform.scale(
+          alignment: AlignmentDirectional.centerEnd.resolve(
+            Directionality.of(context),
+          ),
+          scale: amount,
+          child: actions,
+        );
+      },
+    );
   }
 }

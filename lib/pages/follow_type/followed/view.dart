@@ -32,11 +32,9 @@ class _FollowedPageState extends FollowTypePageState<FollowedPage> {
   );
 
   @override
-  PreferredSizeWidget get appBar => AppBar(
-    title: Obx(
-      () => Text(
-        '我关注的${controller.total.value}人也关注了${controller.name.value ?? 'TA'}',
-      ),
+  Widget get title => Obx(
+    () => Text(
+      '我关注的${controller.total.value}人也关注了${controller.name.value ?? 'TA'}',
     ),
   );
 }

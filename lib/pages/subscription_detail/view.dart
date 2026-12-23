@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -139,9 +140,8 @@ class _SubDetailPageState extends State<SubDetailPage>
         child: cover,
       );
     }
-    return SliverAppBar.medium(
+    return MxCollectionHeader(
       expandedHeight: kToolbarHeight + 132,
-      pinned: true,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -214,7 +214,7 @@ class _SubDetailPageState extends State<SubDetailPage>
           ),
         ),
       ),
-      actions: [pageOrderBtn, const SizedBox(width: 10)],
+      actions: [pageOrderBtn],
     );
   }
 }

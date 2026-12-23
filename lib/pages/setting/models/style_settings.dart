@@ -21,7 +21,6 @@ import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/models/common/page_transition.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
-import 'package:PiliPlus/mx/appearance/main_wallpaper.dart';
 import 'package:PiliPlus/mx/appearance/wallpaper_settings.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -105,10 +104,7 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     title: '自定义背景',
-    subtitleChanges: MainWallpaper.instance.selected,
-    getSubtitle: () => MainWallpaper.instance.selected.value == null
-        ? '为首页、动态和「我的」选择图片'
-        : '已设置背景',
+    getSubtitle: () => '浅色和深色背景、图片、颜色与生效页面',
     leading: const Icon(Icons.wallpaper_outlined),
     onTap: (context, _) {
       showDialog<void>(
@@ -157,11 +153,55 @@ List<SettingsModel> get styleSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '显示会员购入口',
+    subtitle: '关闭后从导航栏隐藏，保留原有排序',
+    leading: Icon(Icons.shopping_bag_outlined),
+    setKey: SettingBoxKey.enableMall,
+    defaultVal: true,
+  ),
+  const SwitchModel(
     title: '悬浮底栏',
     leading: Icon(MdiIcons.soundbar),
     setKey: SettingBoxKey.floatingNavBar,
     defaultVal: true,
   ),
+  PopupModel<NavContent>(
+    title: '底栏显示内容',
+    leading: const Icon(Icons.view_agenda_outlined),
+    value: () => Pref.navContent,
+    items: NavContent.values,
+    onSelected: (mode, refresh) => GStorage.putSetting(SettingBoxKey.navContent, mode.index).whenComplete(refresh),
+  ),
+  for (final height in [true, false])
+    NormalModel(
+      title: height ? '悬浮底栏高度' : '悬浮底栏宽度',
+      leading: Icon(height ? Icons.height : Icons.swap_horiz),
+      getSubtitle: () => height
+          ? '${Pref.floatingNavHeight.round()} dp，默认 64 dp'
+          : '每项 ${Pref.floatingNavWidth.round()} dp，默认 86 dp，总宽不超过屏幕可用宽度',
+      onTap: (context, setState) async {
+        final value = await showDialog<double>(
+          context: context,
+          builder: (_) => SliderDialog(
+            title: Text(height ? '悬浮底栏高度' : '悬浮底栏每项宽度'),
+            value: height ? Pref.floatingNavHeight : Pref.floatingNavWidth,
+            min: height ? 56 : 64,
+            max: height ? 84 : 120,
+            divisions: height ? 28 : 56,
+            suffix: ' dp',
+            precise: 0,
+          ),
+        );
+        if (value == null) return;
+        await GStorage.putSetting(
+          height
+              ? SettingBoxKey.floatingNavHeight
+              : SettingBoxKey.floatingNavWidth,
+          value,
+        );
+        setState();
+      },
+    ),
   SwitchModel(
     title: '显示粉丝勋章',
     leading: const Icon(MdiIcons.medalOutline),
@@ -390,7 +430,9 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.home_outlined),
     title: '默认启动页',
     value: () => Pref.defaultHomePage,
-    items: NavigationBarType.values,
+    items: NavigationBarType.values.where(
+      (page) => page != NavigationBarType.mall || Pref.enableMall,
+    ),
     onSelected: (value, setState) {
       GStorage.putSetting(
         SettingBoxKey.defaultHomePage,

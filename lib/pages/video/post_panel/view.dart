@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -300,7 +302,9 @@ class _PostPanelState extends State<PostPanel>
                 right: kFloatingActionButtonMargin,
                 bottom: kFloatingActionButtonMargin + bottom,
               ),
-              child: FloatingActionButton(
+              child: MxCircleIsland(
+                size: 56,
+                haptic: false,
                 tooltip: '提交',
                 onPressed: () => showDialog(
                   context: context,
@@ -321,7 +325,7 @@ class _PostPanelState extends State<PostPanel>
                     ],
                   ),
                 ),
-                child: const Icon(Icons.check),
+                icon: const Icon(Icons.check),
               ),
             ),
     );

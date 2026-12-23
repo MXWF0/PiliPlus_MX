@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/list_body.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
@@ -380,8 +381,10 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
     child: replyButton,
   );
 
-  Widget get replyButton => FloatingActionButton(
-    heroTag: null,
+  Widget get replyButton => MxCircleIsland(
+    size: 56,
+    haptic: false,
+
     onPressed: () {
       try {
         feedBack();
@@ -394,6 +397,6 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
       } catch (_) {}
     },
     tooltip: '评论',
-    child: const Icon(Icons.reply),
+    icon: const Icon(Icons.reply),
   );
 }

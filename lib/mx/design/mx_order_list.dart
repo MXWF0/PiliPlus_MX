@@ -24,18 +24,21 @@ class MxOrderPage extends StatelessWidget {
     return MxProgressiveScaffold(
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       actions: [
-        if (onReset != null)
-          TextButton(
-            onPressed: onReset,
-            style: WeekoStyle.actionStyle(context),
-            child: const Text('重置'),
-          ),
-        TextButton(
-          onPressed: onSave,
-          style: WeekoStyle.actionStyle(context, filled: true),
-          child: Text(actionLabel),
+        MxToolbarActions(
+          children: [
+            if (onReset != null)
+              TextButton(
+                onPressed: onReset,
+                style: WeekoStyle.actionStyle(context),
+                child: const Text('重置'),
+              ),
+            TextButton(
+              onPressed: onSave,
+              style: WeekoStyle.actionStyle(context),
+              child: Text(actionLabel),
+            ),
+          ],
         ),
-        const SizedBox(width: WeekoStyle.pageInset),
       ],
       body: Center(
         child: ConstrainedBox(

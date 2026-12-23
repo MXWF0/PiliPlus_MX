@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/motion/cover_motion.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/mx/appearance/main_wallpaper.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/pages/fav/video/widgets/item.dart';
 import 'package:PiliPlus/pages/mine/widgets/fav_item.dart';
 import 'package:PiliPlus/router/layered_page_transition.dart';
@@ -56,6 +57,41 @@ void main() {
   tearDownAll(() async {
     await Hive.close();
     await directory.delete(recursive: true);
+  });
+
+  testWidgets('cover actions never overlap, even on reversal', (tester) async {
+    final progress = AnimationController(vsync: tester);
+    addTearDown(progress.dispose);
+    const oldKey = ValueKey('outgoing');
+    const newKey = ValueKey('incoming');
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          children: [
+            CoverUnderlayProgress(
+              opacity: ReverseAnimation(progress),
+              child: const MxCoverActions(
+                child: SizedBox.square(key: oldKey, dimension: 40),
+              ),
+            ),
+            CoverUnderlayProgress(
+              opacity: kAlwaysCompleteAnimation,
+              arrival: progress,
+              child: const MxCoverActions(
+                child: SizedBox.square(key: newKey, dimension: 40),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final t in [0.0, .35, .5, .72, 1.0, .6, .42, 0.0]) {
+      progress.value = t;
+      await tester.pump();
+      expect(tester.getRect(find.byKey(oldKey)).width > 0, t < .5);
+      expect(tester.getRect(find.byKey(newKey)).width > 0, t > .5);
+    }
   });
 
   testWidgets(

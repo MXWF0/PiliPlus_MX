@@ -207,6 +207,18 @@ void main() {
     expect(capture(), isNull);
     await show(true);
     expect(capture()!.icon, tester.getRect(find.byKey(icon)));
+    final compact = SearchExpansion.capture(
+      context: bar.currentContext!,
+      barKey: bar,
+      promptKey: null,
+      iconKey: icon,
+      color: Colors.white,
+      iconColor: Colors.black,
+    );
+    expect(compact, isNotNull);
+    expect(compact!.source.outerRect, tester.getRect(find.byKey(bar)));
+    expect(compact.prompt.span.toPlainText(), isEmpty);
+    expect(compact.icon, tester.getRect(find.byKey(icon)));
   });
 
   testWidgets('home toolbar tracks drag and animates settling and reversal', (

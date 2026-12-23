@@ -1,9 +1,10 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_feed_index/card_data_list_item.dart';
 import 'package:PiliPlus/pages/live/widgets/live_item_app.dart';
@@ -84,7 +85,10 @@ class _LiveAreaChildPageState extends State<LiveAreaChildPage>
     switch (loadingState) {
       case Loading():
         return SliverPadding(
-          padding: const .only(top: Style.safeSpace),
+          padding: .only(
+            top:
+                Style.safeSpace + (ToolbarScrollInset.of(context)?.extent ?? 0),
+          ),
           sliver: SliverGrid(
             gridDelegate: gridDelegate,
             delegate: const SliverSingleChildDelegate(
@@ -115,37 +119,44 @@ class _LiveAreaChildPageState extends State<LiveAreaChildPage>
         if (_controller.newTags case final newTags? when newTags.isNotEmpty) {
           return SliverMainAxisGroup(
             slivers: [
-              SliverPinnedHeader(
-                backgroundColor: colorScheme.surface,
-                child: SizedBox(
-                  height: 48,
-                  child: Obx(() {
-                    final tagIndex = _controller.tagIndex.value;
-                    return ListView.separated(
-                      scrollDirection: .horizontal,
-                      padding: const .symmetric(vertical: Style.safeSpace),
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final item = newTags[index];
-                        final isCurr = index == tagIndex;
-                        return SearchText(
-                          height: 1,
-                          fontSize: 14,
-                          padding: const .symmetric(horizontal: 8, vertical: 5),
-                          text: item.name!,
-                          bgColor: isCurr
-                              ? colorScheme.secondaryContainer
-                              : Colors.transparent,
-                          textColor: isCurr
-                              ? colorScheme.onSecondaryContainer
-                              : null,
-                          onTap: (value) =>
-                              _controller.onSelectTag(index, item.sortType),
-                        );
-                      },
-                      itemCount: newTags.length,
-                    );
-                  }),
+              MxPinnedControls(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: ToolbarScrollInset.of(context)?.extent ?? 0,
+                  ),
+                  child: SizedBox(
+                    height: 48,
+                    child: Obx(() {
+                      final tagIndex = _controller.tagIndex.value;
+                      return ListView.separated(
+                        scrollDirection: .horizontal,
+                        padding: const .symmetric(vertical: Style.safeSpace),
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final item = newTags[index];
+                          final isCurr = index == tagIndex;
+                          return SearchText(
+                            height: 1,
+                            fontSize: 14,
+                            padding: const .symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            text: item.name!,
+                            bgColor: isCurr
+                                ? colorScheme.secondaryContainer
+                                : Colors.transparent,
+                            textColor: isCurr
+                                ? colorScheme.onSecondaryContainer
+                                : null,
+                            onTap: (value) =>
+                                _controller.onSelectTag(index, item.sortType),
+                          );
+                        },
+                        itemCount: newTags.length,
+                      );
+                    }),
+                  ),
                 ),
               ),
               child,
@@ -153,7 +164,10 @@ class _LiveAreaChildPageState extends State<LiveAreaChildPage>
           );
         }
         return SliverPadding(
-          padding: const .only(top: Style.safeSpace),
+          padding: .only(
+            top:
+                Style.safeSpace + (ToolbarScrollInset.of(context)?.extent ?? 0),
+          ),
           sliver: child,
         );
       case Error(:final errMsg):

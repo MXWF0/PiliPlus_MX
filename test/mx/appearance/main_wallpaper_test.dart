@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/mx/appearance/main_wallpaper.dart';
+import 'package:PiliPlus/mx/appearance/wallpaper_pages.dart';
+import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +35,102 @@ void main() {
     await Hive.close();
     await settingsDirectory.delete(recursive: true);
   });
+
+  test(
+    'page selector covers every named page and preserves the legacy scope',
+    () {
+      for (final route in Routes.getPages.where((p) => p.name != '/')) {
+        expect(wallpaperPages, contains(route.name));
+      }
+      final active = wallpaperPages.keys.where(
+        (page) => MainWallpaper.applies({}, page),
+      );
+      expect(active, unorderedEquals(['/home', '/mine', '/dynamics']));
+      expect(MainWallpaper.pageKey('/dynamicDetail-Copy'), '/dynamicDetail');
+      expect(MainWallpaper.pageKey('/mall/cart'), '/mall');
+      expect(MainWallpaper.pageKey(null), '/other');
+    },
+  );
+
+  testWidgets(
+    'independent theme colors and page opt-out keep the child mounted',
+    (tester) async {
+      final old = MainWallpaper.style.value;
+      addTearDown(() => MainWallpaper.style.value = old);
+      final key = GlobalKey();
+      MainWallpaper.style.value = {
+        ...old,
+        'light.kind': 1,
+        'dark.kind': 1,
+        'light.color': 0xffe3f1ff,
+        'dark.color': 0xff202733,
+        'page:/fav': 1,
+        'dark.zoom': 145,
+      };
+      expect(
+        MainWallpaper.parameter(MainWallpaper.style.value, .light, 'zoom'),
+        100,
+      );
+      expect(
+        MainWallpaper.parameter(MainWallpaper.style.value, .dark, 'zoom'),
+        145,
+      );
+      Element? mountedPage;
+      for (final mode in [Brightness.light, Brightness.dark]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            themeAnimationDuration: Duration.zero,
+            theme: ThemeData(brightness: mode),
+            home: PageBackground(
+              page: '/fav',
+              child: Material(key: key, child: const SizedBox.expand()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        mountedPage ??= key.currentContext! as Element;
+        expect(key.currentContext, same(mountedPage));
+        expect(Theme.of(key.currentContext!).canvasColor, Colors.transparent);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is ColoredBox &&
+                w.color == MainWallpaper.color(MainWallpaper.style.value, mode),
+          ),
+          findsOneWidget,
+        );
+      }
+      MainWallpaper.style.value = {
+        ...MainWallpaper.style.value,
+        'page:/fav': 0,
+      };
+      await tester.pumpAndSettle();
+      expect(key.currentContext, same(mountedPage));
+      expect(
+        Theme.of(key.currentContext!).canvasColor,
+        isNot(Colors.transparent),
+      );
+      expect(ToolbarWallpaper.isVisible(key.currentContext!), isFalse);
+    },
+  );
+
+  test(
+    'writing a theme image never replaces the shared or opposite file',
+    () async {
+      final light = MainWallpaper(settingsDirectory, mode: .light);
+      final dark = MainWallpaper(settingsDirectory, mode: .dark);
+      final original = MainWallpaper(settingsDirectory);
+      await original.replace(await _imageBytes(2, 2, const Color(0xffffffff)));
+      final bytes = await original.selected.value!.readAsBytes();
+      await dark.replace(await _imageBytes(4, 3, const Color(0xff121212)));
+      expect(await original.selected.value!.readAsBytes(), bytes);
+      expect(light.selected.value, isNull);
+      expect(
+        MainWallpaper(settingsDirectory, mode: .dark).selected.value!.path,
+        dark.selected.value!.path,
+      );
+    },
+  );
 
   testWidgets('wallpaper uses the acrylic tint without adding a filter', (
     tester,

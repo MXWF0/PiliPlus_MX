@@ -405,6 +405,7 @@ abstract final class PiliScheme {
             return false;
           case 'livearea':
             Get.to(
+              routeName: '/liveList',
               SimpleScaffold(
                 appBar: AppBar(title: const Text('直播')),
                 body: const ViewSafeArea(child: LivePage()),
@@ -413,6 +414,7 @@ abstract final class PiliScheme {
             return true;
           case 'rank':
             Get.to(
+              routeName: '/rankList',
               SimpleScaffold(
                 appBar: AppBar(title: const Text('排行榜')),
                 body: const ViewSafeArea(child: RankPage()),

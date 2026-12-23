@@ -96,9 +96,13 @@ abstract class CommonPageState<T extends StatefulWidget> extends State<T>
 
     // A drag can be consumed entirely by collapsing the toolbar while the
     // padded page remains at zero. Finish with the user's accepted direction.
+    final current = _barOffset!.value;
     final intent = notification is ScrollEndNotification && needsCorrection
         ? _scrollIntent.finish(atTop: false)
-        : _scrollIntent.update(notification);
+        : _scrollIntent.update(
+            notification,
+            tracking: current > 0 && current < Style.topBarHeight,
+          );
     if (notification is ScrollStartNotification) {
       if (_mainController.bottomBarSettling.value) {
         if (_mainController.bottomNavVisibility.value case final visibility?) {

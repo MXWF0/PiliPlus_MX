@@ -34,6 +34,7 @@ Map<String, dynamic> readSettingsBox(Object? value, String name) {
           final List names => names.every((name) => name is String),
           _ => false,
         },
+        SettingBoxKey.liquidGlass ||
         SettingBoxKey.hideBvid ||
         SettingBoxKey.hideAvid ||
         SettingBoxKey.nextEpisodePrefetch ||

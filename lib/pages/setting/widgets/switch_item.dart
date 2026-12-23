@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -120,9 +121,13 @@ class SettingsSwitchRow extends StatelessWidget {
     final switchBtn = Transform.scale(
       scale: 0.8,
       alignment: .centerRight,
-      child: Switch(
-        value: value,
-        onChanged: onChanged,
+      child: MxPressMotion(
+        toggle: value,
+        depth: .09,
+        child: Switch(
+          value: value,
+          onChanged: onChanged,
+        ),
       ),
     );
 

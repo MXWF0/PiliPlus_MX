@@ -21,12 +21,15 @@ void main() {
     WidgetTester tester, {
     bool enabled = true,
     bool blur = true,
+    bool liquid = false,
     bool reduceMotion = false,
+    bool bottomProbe = false,
   }) async {
     await tester.runAsync(
       () => GStorage.setting.putAll({
         SettingBoxKey.layeredPageTransition: enabled,
         SettingBoxKey.advancedMaterials: blur,
+        SettingBoxKey.liquidGlass: liquid,
       }),
     );
     LayeredPageTransitions.install();
@@ -47,6 +50,15 @@ void main() {
               builder: (context) {
                 rootContext = context;
                 return Scaffold(
+                  bottomNavigationBar: bottomProbe
+                      ? ClipRect(
+                          child: BackdropFilter(
+                            key: const ValueKey('live bottom lens'),
+                            filter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                            child: const SizedBox(height: 48),
+                          ),
+                        )
+                      : null,
                   body: TextButton(
                     onPressed: () => taps++,
                     child: const Text('root button'),
@@ -79,6 +91,146 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
+  testWidgets('inbox only snapshots the feed while moving', (tester) async {
+    await start(tester);
+    push('/whisper');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final feed = find.byType(SnapshotWidget);
+    final entry = tester.widget<SnapshotWidget>(feed).controller;
+    expect(entry.allowSnapshotting, isTrue);
+    await tester.pumpAndSettle();
+    expect(entry.allowSnapshotting, isFalse);
+    Navigator.of(rootContext).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final exit = tester.widget<SnapshotWidget>(feed).controller;
+    expect(exit.allowSnapshotting, isTrue);
+    await clean(tester);
+    expect(exit.allowSnapshotting, isFalse);
+  });
+
+  testWidgets(
+    'liquid inbox keeps live root and bottom controls through return',
+    (tester) async {
+      await start(tester, liquid: true, bottomProbe: true);
+      final button = find.text('root button');
+      final rootElement = tester.element(button);
+      final bottom = find.byKey(const ValueKey('live bottom lens'));
+      final bottomElement = tester.element(bottom);
+      final bottomOriginal = tester.getRect(bottom);
+      final snapshot = tester
+          .widget<SnapshotWidget>(find.byType(SnapshotWidget))
+          .controller;
+      final original = tester.getRect(button);
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      void checkLive() {
+        expect(
+          tester.widget<SnapshotWidget>(find.byType(SnapshotWidget)).controller,
+          same(snapshot),
+        );
+        expect(snapshot.allowSnapshotting, isFalse);
+        expect(tester.element(button), same(rootElement));
+        expect(tester.element(bottom), same(bottomElement));
+        expect(
+          tester.getRect(bottom).left - bottomOriginal.left,
+          closeTo(tester.getRect(button).left - original.left, .01),
+        );
+      }
+
+      final route = push('/whisper');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      checkLive();
+      expect(
+        tester.getRect(button).left,
+        closeTo(original.left - .15 * width, .01),
+      );
+      await tester.pumpAndSettle();
+      route
+        ..handleStartBackGesture(progress: 1)
+        ..handleUpdateBackGestureProgress(progress: .62);
+      await tester.pump();
+      checkLive();
+      expect(
+        tester.getRect(button).left,
+        closeTo(original.left - .124 * width, .01),
+      );
+      route.handleCancelBackGesture();
+      await tester.pumpAndSettle();
+      route
+        ..handleStartBackGesture(progress: 1)
+        ..handleUpdateBackGestureProgress(progress: .4);
+      await tester.pump();
+      checkLive();
+      final dragged = tester.getRect(button);
+      route.handleCommitBackGesture();
+      await tester.pump();
+      checkLive();
+      expect(tester.getRect(button), dragged);
+      await tester.pumpAndSettle();
+      checkLive();
+      expect(tester.getRect(button), original);
+      push('/whisper');
+      await tester.pumpAndSettle();
+      Navigator.of(rootContext).pop();
+      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        checkLive();
+      }
+      expect(tester.getRect(button), original);
+      await clean(tester);
+    },
+  );
+
+  testWidgets('glass root moves with push, drag, cancel and pop', (
+    tester,
+  ) async {
+    await start(tester, liquid: true);
+    final button = find.text('root button');
+    final original = tester.getRect(button);
+    final rootElement = tester.element(button);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    final route = push('/setting');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(
+      tester.getRect(button).left,
+      closeTo(original.left - .15 * width, .01),
+    );
+    expect(tester.element(button), same(rootElement));
+    expect(find.byType(ImageFiltered), findsNothing);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await tester.pumpAndSettle();
+    route.handleStartBackGesture(progress: 1);
+    for (final progress in [.85, .44, .12, .63]) {
+      route.handleUpdateBackGestureProgress(progress: progress);
+      await tester.pump();
+      expect(
+        tester.getRect(button).left,
+        closeTo(original.left - .2 * progress * width, .01),
+      );
+      expect(tester.getTopLeft(find.text('new page')).dx, greaterThan(0));
+    }
+    route.handleCancelBackGesture();
+    await tester.pumpAndSettle();
+    Navigator.of(rootContext).pop();
+    await tester.pump();
+    var last = original.left - .2 * width;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final x = tester.getRect(button).left;
+      expect(x, greaterThanOrEqualTo(last - .01));
+      expect(x, lessThanOrEqualTo(original.left + .01));
+      last = x;
+    }
+    expect(tester.getRect(button), original);
+    expect(tester.element(button), same(rootElement));
+    await clean(tester);
+  });
+
   testWidgets('predictive back can cancel the layered transition', (
     tester,
   ) async {
@@ -97,6 +249,30 @@ void main() {
     expect(route.isCurrent, isTrue);
     expect(route.animation!.value, 1);
     Navigator.of(rootContext).pop();
+    await clean(tester);
+  });
+
+  testWidgets('predictive commit continues both layers from the last drag', (
+    tester,
+  ) async {
+    await start(tester, liquid: true);
+    final route = push('/predictive');
+    await tester.pumpAndSettle();
+    List<double> offsets() => tester
+        .widgetList<FractionalTranslation>(find.byType(FractionalTranslation))
+        .map((widget) => widget.translation.dx)
+        .toList();
+    route
+      ..handleStartBackGesture(progress: 1)
+      ..handleUpdateBackGestureProgress(progress: .62);
+    await tester.pump();
+    final drag = offsets();
+    expect(drag, containsAll([closeTo(-.124, .001), closeTo(.38, .001)]));
+    route.handleCommitBackGesture();
+    await tester.pump();
+    expect(offsets(), drag);
+    await tester.pump(const Duration(milliseconds: 48));
+    expect(offsets().last, greaterThan(.38));
     await clean(tester);
   });
 
@@ -171,7 +347,7 @@ void main() {
   );
 
   testWidgets(
-    '320ms entry/exit, quadratic deceleration, opaque new page and old-only blur',
+    '320ms entry/exit, bounded settle, opaque new page and old-only blur',
     (tester) async {
       await start(tester);
       final route = push('/setting', child: const Text('transparent content'));
@@ -324,7 +500,7 @@ void main() {
   testWidgets(
     'rapid stacked pushes and mid-entry pop leave no filters or hit blockers',
     (tester) async {
-      await start(tester);
+      await start(tester, liquid: true);
       push('/setting');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
@@ -412,7 +588,13 @@ void main() {
         builder: (_) => const AlertDialog(title: Text('popup')),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(LayeredPageTransition), findsNothing);
+      final root = tester.widget<LayeredPageTransition>(
+        find.byType(LayeredPageTransition),
+      );
+      expect(root.root, isTrue);
+      expect(root.secondaryAnimation.value, 0);
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
       Navigator.of(rootContext).pop();
       await clean(tester);
     },

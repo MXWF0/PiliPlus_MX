@@ -91,6 +91,7 @@ class _HotPageState extends State<HotPage>
                             homeController.tabController.animateTo(index);
                           } else {
                             Get.to(
+                              routeName: '/rankList',
                               SimpleScaffold(
                                 appBar: AppBar(title: const Text('排行榜')),
                                 body: const ViewSafeArea(child: RankPage()),

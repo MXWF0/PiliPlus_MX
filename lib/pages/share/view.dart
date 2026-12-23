@@ -178,7 +178,10 @@ class _SharePanelState extends State<SharePanel> {
                     _focusNode.unfocus();
                     final UserModel? userModel = await Navigator.of(context)
                         .push(
-                          GetPageRoute(page: () => const ContactPage()),
+                          GetPageRoute(
+                            settings: const RouteSettings(name: '/ContactPage'),
+                            page: () => const ContactPage(),
+                          ),
                         );
                     if (userModel != null) {
                       _userList

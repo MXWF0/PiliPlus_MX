@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+
 import 'dart:io';
 
 import 'package:PiliPlus/mx/design/weeko_style.dart';
@@ -152,22 +154,25 @@ class _FontSettingPageState extends State<FontSettingPage> {
       customFonts = null;
     }
     return SimpleScaffold(
-      appBar: AppBar(
+      appBar: MxProgressiveAppBar(
         title: const Text('App字体设置'),
         actions: [
-          TextButton(
-            onPressed: () => setState(() {
-              _appFont = (fontFamily: null, isCustom: false);
-              _selectedWeight = _normalFontWeight;
-              _selectedScale = 1;
-            }),
-            child: const Text('重置'),
+          MxToolbarActions(
+            children: [
+              TextButton(
+                onPressed: () => setState(() {
+                  _appFont = (fontFamily: null, isCustom: false);
+                  _selectedWeight = _normalFontWeight;
+                  _selectedScale = 1;
+                }),
+                child: const Text('重置'),
+              ),
+              TextButton(
+                onPressed: _saveFontSetting,
+                child: const Text('确定'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: _saveFontSetting,
-            child: const Text('确定'),
-          ),
-          const SizedBox(width: 12),
         ],
       ),
       body: SafeArea(
@@ -196,9 +201,7 @@ class _FontSettingPageState extends State<FontSettingPage> {
                 ),
               ),
             ),
-            isPortrait
-                ? const SizedBox(height: 8)
-                : const SizedBox(width: 12),
+            isPortrait ? const SizedBox(height: 8) : const SizedBox(width: 12),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -335,8 +338,8 @@ class _FontSettingPageState extends State<FontSettingPage> {
                                     min: 0,
                                     max: 8,
                                     divisions: 8,
-                                    secondaryTrackValue:
-                                        _normalFontWeight.toDouble(),
+                                    secondaryTrackValue: _normalFontWeight
+                                        .toDouble(),
                                     label: 'w${(_selectedWeight + 1) * 100}',
                                     onChanged: (value) {
                                       setState(
@@ -387,8 +390,8 @@ class _FontSettingPageState extends State<FontSettingPage> {
                                           ? '默认'
                                           : _selectedScale.toStringAsFixed(2),
                                       onChanged: (value) => setState(
-                                        () => _selectedScale =
-                                            value.toPrecision(2),
+                                        () => _selectedScale = value
+                                            .toPrecision(2),
                                       ),
                                     ),
                                   ),

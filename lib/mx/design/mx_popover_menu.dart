@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, RenderProxyBox, TransformLayer;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -32,26 +30,7 @@ class MxMenuOption<T> {
   final VoidCallback? onTap;
 }
 
-class MxPopoverSpringCurve extends Curve {
-  const MxPopoverSpringCurve();
-
-  static const _durationSeconds = 0.38;
-  static final _simulation = SpringSimulation(
-    const SpringDescription(mass: 1.0, stiffness: 380.0, damping: 28.0),
-    0.0,
-    1.0,
-    0.0,
-  );
-  static final _endValue = _simulation.x(_durationSeconds);
-
-  @override
-  double transformInternal(double t) {
-    if (t <= 0.0) return 0.0;
-    if (t >= 1.0) return 1.0;
-    final norm = _endValue == 0 ? 1.0 : _endValue;
-    return _simulation.x(t * _durationSeconds) / norm;
-  }
-}
+typedef MxPopoverSpringCurve = SurfaceMenuSpring;
 
 Offset mxAnchorFromContext(
   BuildContext context, {
@@ -162,9 +141,9 @@ class _MxPopoverRoute<T> extends PopupRoute<T> {
   final bool reduceMotion;
   final bool dismissOnScroll;
 
-  static const _springCurve = MxPopoverSpringCurve();
   final _origin = _MxAnchorOrigin();
   late final _panelAnimation = ProxyAnimation(animation);
+  double? _closingFrom;
   AnimationController? _swipeAnimation;
   bool _dismissed = false;
   bool _scrollDismissing = false;
@@ -179,11 +158,17 @@ class _MxPopoverRoute<T> extends PopupRoute<T> {
 
   @override
   Duration get transitionDuration =>
-      reduceMotion ? Duration.zero : const Duration(milliseconds: 320);
+      reduceMotion ? Duration.zero : SurfaceMenuSpring.enter;
 
   @override
   Duration get reverseTransitionDuration =>
-      reduceMotion ? Duration.zero : const Duration(milliseconds: 175);
+      reduceMotion ? Duration.zero : SurfaceMenuSpring.exit;
+
+  @override
+  bool didPop(T? result) {
+    _closingFrom ??= _panelAnimation.value;
+    return super.didPop(result);
+  }
 
   void _detachGlobalPointer() {
     if (_globalPointerAttached) {
@@ -226,6 +211,7 @@ class _MxPopoverRoute<T> extends PopupRoute<T> {
   void _beginScrollDismiss(int? pointer) {
     if (_dismissed || _scrollDismissing || !isActive || !isCurrent) return;
     _scrollDismissing = true;
+    _closingFrom = _panelAnimation.value;
     // Keep the route active until the gesture ends. Reversing the route's
     // own controller here would finalize it before Navigator has popped it.
     final swipe = _swipeAnimation = AnimationController(
@@ -295,45 +281,25 @@ class _MxPopoverRoute<T> extends PopupRoute<T> {
         child: AnimatedBuilder(
           animation: _panelAnimation,
           builder: (context, child) {
-            final rawT = _panelAnimation.value;
+            final rawT = _panelAnimation.value.clamp(0.0, 1.0);
             final isReverse =
                 animation.status == AnimationStatus.reverse ||
                 animation.status == AnimationStatus.dismissed ||
                 _scrollDismissing;
-            final double scale;
-            final double offsetY;
-            final double opacity;
-
-            if (reduceMotion) {
-              scale = 1.0;
-              offsetY = 0.0;
-              opacity = rawT.clamp(0.0, 1.0);
-            } else if (isReverse) {
-              final easeT = Curves.easeInCubic.transform(rawT.clamp(0.0, 1.0));
-              scale = lerpDouble(0.72, 1.0, easeT)!;
-              offsetY = 0.0;
-              opacity = easeT;
-            } else {
-              final springT = _springCurve.transform(rawT.clamp(0.0, 1.0));
-              scale = lerpDouble(0.26, 1.0, springT)!;
-              offsetY =
-                  (_origin.openUp ? 6.0 : -6.0) *
-                  (1.0 - springT.clamp(0.0, 1.0));
-              opacity = Curves.easeOutCubic.transform(
-                (rawT / 0.42).clamp(0.0, 1.0),
-              );
-            }
-
+            // Reverse from the displayed spring pose, even during overshoot.
+            // Switching directly to an exit curve at rawT would jump on pop.
+            final start = _closingFrom ?? rawT;
+            final remaining = start > 0 ? (rawT / start).clamp(0.0, 1.0) : 0.0;
+            final scale = reduceMotion
+                ? 1.0
+                : SurfaceMenuSpring.scale(start, remaining);
             return IgnorePointer(
               ignoring: isReverse,
-              child: FadeTransition(
-                opacity: AlwaysStoppedAnimation(opacity),
-                child: _MxAnchorScaleTransform(
-                  origin: _origin,
-                  scale: scale,
-                  offsetY: offsetY,
-                  child: child,
-                ),
+              child: _MxAnchorScaleTransform(
+                origin: _origin,
+                scale: scale,
+                offsetY: -6.0 * (1 - scale.clamp(0.0, 1.0)),
+                child: child,
               ),
             );
           },
@@ -476,7 +442,9 @@ class _RenderMxAnchorScaleTransform extends RenderProxyBox {
       return Matrix4.identity();
     }
     final pivot = _origin.alignment.alongSize(size);
-    return Matrix4.translationValues(pivot.dx, pivot.dy + _offsetY, 0.0)
+    // The layout delegate resolves the opening side after build.
+    final dy = _origin.openUp ? -_offsetY : _offsetY;
+    return Matrix4.translationValues(pivot.dx, pivot.dy + dy, 0.0)
       ..multiply(Matrix4.diagonal3Values(_scale, _scale, 1.0))
       ..multiply(Matrix4.translationValues(-pivot.dx, -pivot.dy, 0.0));
   }

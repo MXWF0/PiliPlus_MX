@@ -1,10 +1,12 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/bubble/dyn_list.dart';
 import 'package:PiliPlus/pages/article/view.dart';
@@ -60,6 +62,7 @@ class _BubblePageState extends State<BubblePage>
         physics: const AlwaysScrollableScrollPhysics(),
         controller: _controller.scrollController,
         slivers: [
+          const ToolbarInsetSliver(),
           SliverPadding(
             padding: EdgeInsets.only(bottom: padding.bottom + 100),
             sliver: Obx(
@@ -89,7 +92,9 @@ class _BubblePageState extends State<BubblePage>
                 (e) => e.sortType == sortInfo.curSortType,
               );
               if (item != null) {
-                return FloatingActionButton(
+                return MxCircleIsland(
+                  size: 56,
+                  haptic: false,
                   tooltip: '排序：${item.text!}',
                   onPressed: () => showDialog(
                     context: context,
@@ -120,7 +125,7 @@ class _BubblePageState extends State<BubblePage>
                       ).toList(),
                     ),
                   ),
-                  child: const Icon(Icons.sort, size: 20),
+                  icon: const Icon(Icons.sort, size: 20),
                 );
               }
               return const SizedBox.shrink();
@@ -129,48 +134,44 @@ class _BubblePageState extends State<BubblePage>
         ),
       );
     }
+    final heading = Obx(() {
+      final tribeName = _controller.tribeName.value;
+      if (tribeName == null) {
+        return const SizedBox.shrink();
+      }
+      return Text('$tribeName小站');
+    });
     return SimpleScaffold(
-      appBar: AppBar(
-        title: Obx(() {
-          final tribeName = _controller.tribeName.value;
-          if (tribeName == null) {
-            return const SizedBox.shrink();
-          }
-          return Text('$tribeName小站');
-        }),
-      ),
       body: Padding(
         padding: EdgeInsets.only(left: padding.left, right: padding.right),
         child: Obx(() {
           final tabs = _controller.tabs.value;
           if (tabs == null || tabs.isEmpty) {
-            return child;
+            return MxProgressiveScaffold(
+              title: heading,
+              body: ToolbarScrollInset(
+                extent: MxProgressiveScaffold.topInsetOf(context),
+                onLeadingExtent: (_) {},
+                child: child,
+              ),
+            );
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TabBar(
-                isScrollable: true,
-                tabAlignment: .start,
-                controller: _controller.tabController,
-                onTap: (index) {
-                  if (!_controller.tabController!.indexIsChanging) {
-                    currCtr().scrollController.animToTop();
-                  }
-                },
-                tabs: tabs.map((item) => Tab(text: item.name!)).toList(),
-              ),
-              Expanded(
-                child: tabBarView(
-                  controller: _controller.tabController,
-                  children: [
-                    KeepAliveWrapper(child: child),
-                    ...tabs
-                        .skip(1)
-                        .map((item) => BubblePage(categoryId: item.id)),
-                  ],
-                ),
-              ),
+          return MxTabbedToolbar(
+            title: heading,
+            tabs: TabBar(
+              isScrollable: true,
+              tabAlignment: .start,
+              controller: _controller.tabController,
+              onTap: (index) {
+                if (!_controller.tabController!.indexIsChanging) {
+                  currCtr().scrollController.animToTop();
+                }
+              },
+              tabs: tabs.map((item) => Tab(text: item.name!)).toList(),
+            ),
+            pages: [
+              KeepAliveWrapper(child: child),
+              ...tabs.skip(1).map((item) => BubblePage(categoryId: item.id)),
             ],
           );
         }),

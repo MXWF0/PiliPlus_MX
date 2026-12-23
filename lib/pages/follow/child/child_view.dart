@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+
 import 'dart:math';
 
 import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
@@ -85,6 +87,7 @@ class _FollowChildPageState extends State<FollowChildPage>
           controller: _followController.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const ToolbarInsetSliver(),
             if (_followController.loadSameFollow)
               Obx(
                 () => _buildSameFollowing(

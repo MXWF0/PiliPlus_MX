@@ -3,7 +3,7 @@ import 'dart:io' show File;
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -80,39 +80,42 @@ class _CreateFavPageState extends State<CreateFavPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Text(_mediaId != null ? '编辑' : '创建'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              if (_titleController.text.isEmpty) {
-                SmartDialog.showToast('名称不能为空');
-                return;
-              }
-              FavHttp.addOrEditFolder(
-                isAdd: _mediaId == null,
-                mediaId: _mediaId,
-                title: _titleController.text,
-                privacy: _isPublic ? 0 : 1,
-                cover: _cover ?? '',
-                intro: _introController.text,
-              ).then((res) {
-                if (res case Success(:final response)) {
-                  SmartDialog.showToast('${_mediaId != null ? '编辑' : '创建'}成功');
-                  if (mounted) {
-                    Get.back(result: response);
-                  }
-                } else {
-                  res.toast();
+    return MxProgressiveScaffold(
+      title: Text(_mediaId != null ? '编辑' : '创建'),
+      actions: [
+        MxToolbarActions(
+          children: [
+            TextButton(
+              onPressed: () {
+                if (_titleController.text.isEmpty) {
+                  SmartDialog.showToast('名称不能为空');
+                  return;
                 }
-              });
-            },
-            child: const Text('完成'),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+                FavHttp.addOrEditFolder(
+                  isAdd: _mediaId == null,
+                  mediaId: _mediaId,
+                  title: _titleController.text,
+                  privacy: _isPublic ? 0 : 1,
+                  cover: _cover ?? '',
+                  intro: _introController.text,
+                ).then((res) {
+                  if (res case Success(:final response)) {
+                    SmartDialog.showToast(
+                      '${_mediaId != null ? '编辑' : '创建'}成功',
+                    );
+                    if (mounted) {
+                      Get.back(result: response);
+                    }
+                  } else {
+                    res.toast();
+                  }
+                });
+              },
+              child: const Text('完成'),
+            ),
+          ],
+        ),
+      ],
       body: _mediaId != null
           ? _titleController.text.isNotEmpty
                 ? _buildBody()
@@ -224,7 +227,10 @@ class _CreateFavPageState extends State<CreateFavPage> {
 
   Widget _buildBody() => ViewInsetsSafeArea(
     child: SingleChildScrollView(
-      padding: .only(bottom: MediaQuery.viewPaddingOf(context).bottom + 25),
+      padding: .only(
+        top: MxProgressiveScaffold.topInsetOf(context),
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 25,
+      ),
       child: Column(
         spacing: 12,
         children: [

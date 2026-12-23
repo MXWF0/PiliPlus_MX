@@ -1,12 +1,13 @@
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/widgets/motion/settle_curve.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 class CoverTransitionData {
-  static const Curve motionCurve = Cubic(0.25, 0.1, 0.25, 1);
+  static const Curve motionCurve = SettleCurve();
 
   const CoverTransitionData({
     required this.tag,
@@ -252,10 +253,12 @@ class CoverUnderlayProgress extends InheritedWidget {
   const CoverUnderlayProgress({
     super.key,
     required this.opacity,
+    this.arrival = kAlwaysCompleteAnimation,
     required super.child,
   });
 
   final Animation<double> opacity;
+  final Animation<double> arrival;
 
   static Animation<double>? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<CoverUnderlayProgress>()
@@ -263,7 +266,7 @@ class CoverUnderlayProgress extends InheritedWidget {
 
   @override
   bool updateShouldNotify(CoverUnderlayProgress oldWidget) =>
-      opacity != oldWidget.opacity;
+      opacity != oldWidget.opacity || arrival != oldWidget.arrival;
 }
 
 class CoverPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -350,6 +353,10 @@ class _CoverPageTransitionState extends State<_CoverPageTransition> {
       animation: _animations,
       child: CoverUnderlayProgress(
         opacity: reduceMotion ? kAlwaysCompleteAnimation : _exposedUnderlay,
+        arrival:
+            !reduceMotion && widget.hasCoverTransition && widget.fadeContent
+            ? _progress
+            : kAlwaysCompleteAnimation,
         child: FadeTransition(
           opacity:
               !reduceMotion && widget.hasCoverTransition && widget.fadeContent
@@ -361,16 +368,19 @@ class _CoverPageTransitionState extends State<_CoverPageTransition> {
       builder: (context, page) {
         final t = reduceMotion ? 0.0 : widget.secondaryAnimation.value;
         final blurProgress = t * t * (3 - 2 * t);
+        final blur = blurProgress > 0 && Pref.advancedMaterials;
+        final liquid = blur && Pref.liquidGlass;
+        final filter = ui.ImageFilter.blur(
+          sigmaX: 6 * blurProgress,
+          sigmaY: 6 * blurProgress,
+          tileMode: ui.TileMode.clamp,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
             ImageFiltered(
-              enabled: blurProgress > 0 && Pref.advancedMaterials,
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: 6 * blurProgress,
-                sigmaY: 6 * blurProgress,
-                tileMode: ui.TileMode.clamp,
-              ),
+              enabled: blur && !liquid,
+              imageFilter: filter,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -385,6 +395,19 @@ class _CoverPageTransitionState extends State<_CoverPageTransition> {
                 ],
               ),
             ),
+            // Blur the completed underlay. Wrapping its lenses in an
+            // ImageFiltered layer changes their sampling origin on pop.
+            if (liquid && blurProgress < 1)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: filter,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
             IgnorePointer(
               child: ColoredBox(
                 color: Colors.black.withValues(alpha: .12 * blurProgress),

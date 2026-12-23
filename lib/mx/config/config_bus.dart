@@ -25,6 +25,12 @@ class MxConfigBus {
   ValueListenable<int> revision(MxConfigDomain domain) => _revisions[domain]!;
 
   static MxConfigDomain domainOf(String key) => switch (key) {
+    SettingBoxKey.liquidGlass ||
+    SettingBoxKey.advancedMaterials ||
+    SettingBoxKey.enableMall ||
+    SettingBoxKey.navContent ||
+    SettingBoxKey.floatingNavHeight ||
+    SettingBoxKey.floatingNavWidth ||
     SettingBoxKey.floatingNavBar ||
     SettingBoxKey.enableMYBar ||
     SettingBoxKey.useSideBar ||

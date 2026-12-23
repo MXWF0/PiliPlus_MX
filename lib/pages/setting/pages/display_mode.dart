@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/mx/design/weeko_style.dart';
 import 'package:PiliPlus/mx/setting/grouped_setting_list.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -65,12 +65,12 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.viewPaddingOf(context);
-    return SimpleScaffold(
-      appBar: AppBar(title: const Text('屏幕帧率设置')),
+    return MxProgressiveScaffold(
+      title: const Text('屏幕帧率设置'),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           safe.left + WeekoStyle.pageInset,
-          8,
+          MxProgressiveScaffold.topInsetOf(context) + 8,
           safe.right + WeekoStyle.pageInset,
           safe.bottom + 24,
         ),

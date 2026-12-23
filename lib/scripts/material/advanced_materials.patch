@@ -84,7 +84,16 @@
        );
 --- a/lib/src/popup_menu.dart
 +++ b/lib/src/popup_menu.dart
-@@ -25,6 +25,7 @@
+@@ -9,6 +9,7 @@
+ import 'dart:ui';
+-
++
+ import 'package:flutter/foundation.dart';
++import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
+ import 'package:flutter/rendering.dart';
+ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/widgets.dart';
+@@ -25,6 +26,7 @@
  import 'list_tile.dart';
  import 'list_tile_theme.dart';
  import 'material.dart';
@@ -92,24 +101,225 @@
  import 'material_localizations.dart';
  import 'popup_menu_theme.dart';
  import 'text_theme.dart';
-@@ -797,7 +798,7 @@
-       builder: (BuildContext context, Widget? child) {
-         return FadeTransition(
-           opacity: opacity.animate(widget.route.animation!),
+@@ -41,8 +43,33 @@
+ // void setState(VoidCallback fn) { }
+ // enum Menu { itemOne, itemTwo, itemThree, itemFour }
+-
++
+-const Duration _kMenuDuration = Duration(milliseconds: 300);
+-const double _kMenuCloseIntervalEnd = 2.0 / 3.0;
++class SurfaceMenuSpring extends Curve {
++  const SurfaceMenuSpring();
++
++  static const enter = Duration(milliseconds: 320);
++  static const exit = Duration(milliseconds: 190);
++
++  static double scale(double start, double remaining) =>
++      .001 + .999 * const SurfaceMenuSpring().transform(start) *
++          Curves.easeIn.transform(remaining);
++
++  static const _durationSeconds = 0.38;
++  static final _simulation = SpringSimulation(
++    const SpringDescription(mass: 1.0, stiffness: 380.0, damping: 28.0),
++    0.0,
++    1.0,
++    0.0,
++  );
++  static final _endValue = _simulation.x(_durationSeconds);
++
++  @override
++  double transformInternal(double t) {
++    if (t <= 0.0) return 0.0;
++    if (t >= 1.0) return 1.0;
++    final norm = _endValue == 0 ? 1.0 : _endValue;
++    return _simulation.x(t * _durationSeconds) / norm;
++  }
++}
+ const double _kMenuDividerHeight = 16.0;
+ const double _kMenuMaxWidth = 5.0 * _kMenuWidthStep;
+ const double _kMenuMinWidth = 2.0 * _kMenuWidthStep;
+@@ -699,53 +726,8 @@
+ }
+-
++
+ class _PopupMenuState<T> extends State<_PopupMenu<T>> {
+-  List<CurvedAnimation> _opacities = const <CurvedAnimation>[];
+-
+-  @override
+-  void initState() {
+-    super.initState();
+-    _setOpacities();
+-  }
+-
+-  @override
+-  void didUpdateWidget(covariant _PopupMenu<T> oldWidget) {
+-    super.didUpdateWidget(oldWidget);
+-    if (oldWidget.route.items.length != widget.route.items.length ||
+-        oldWidget.route.animation != widget.route.animation) {
+-      _setOpacities();
+-    }
+-  }
+-
+-  void _setOpacities() {
+-    for (final CurvedAnimation opacity in _opacities) {
+-      opacity.dispose();
+-    }
+-    final newOpacities = <CurvedAnimation>[];
+-    final double unit =
+-        1.0 /
+-        (widget.route.items.length + 1.5); // 1.0 for the width and 0.5 for the last item's fade.
+-    for (var i = 0; i < widget.route.items.length; i += 1) {
+-      final double start = (i + 1) * unit;
+-      final double end = clampDouble(start + 1.5 * unit, 0.0, 1.0);
+-      final opacity = CurvedAnimation(parent: widget.route.animation!, curve: Interval(start, end));
+-      newOpacities.add(opacity);
+-    }
+-    _opacities = newOpacities;
+-  }
+-
+-  @override
+-  void dispose() {
+-    for (final CurvedAnimation opacity in _opacities) {
+-      opacity.dispose();
+-    }
+-    super.dispose();
+-  }
+-
+   @override
+   Widget build(BuildContext context) {
+-    final double unit =
+-        1.0 /
+-        (widget.route.items.length + 1.5); // 1.0 for the width and 0.5 for the last item's fade.
+     final children = <Widget>[];
+     final ThemeData theme = Theme.of(context);
+     final PopupMenuThemeData popupMenuTheme = PopupMenuTheme.of(context);
+@@ -754,7 +736,6 @@
+         : _PopupMenuDefaultsM2(context);
+-
++
+     for (var i = 0; i < widget.route.items.length; i += 1) {
+-      final CurvedAnimation opacity = _opacities[i];
+       Widget item = widget.route.items[i];
+       if (widget.route.initialValue != null &&
+           widget.route.items[i].represents(widget.route.initialValue)) {
+@@ -765,14 +746,10 @@
+           onLayout: (Size size) {
+             widget.route.itemSizes[i] = size;
+           },
+-          child: FadeTransition(key: widget.itemKeys[i], opacity: opacity, child: item),
++          child: KeyedSubtree(key: widget.itemKeys[i], child: item),
+         ),
+       );
+     }
+-
+-    final opacity = CurveTween(curve: const Interval(0.0, 1.0 / 3.0));
+-    final width = CurveTween(curve: Interval(0.0, unit));
+-    final height = CurveTween(curve: Interval(0.0, unit * widget.route.items.length));
+-
++
+     final Widget child = ConstrainedBox(
+       constraints:
+@@ -794,12 +771,7 @@
+       ),
+     );
+-
++
+-    return AnimatedBuilder(
+-      animation: widget.route.animation!,
+-      builder: (BuildContext context, Widget? child) {
+-        return FadeTransition(
+-          opacity: opacity.animate(widget.route.animation!),
 -          child: Material(
-+          child: SurfaceMaterial(kind: SurfaceMaterialKind.menu, material: Material(
++    return SurfaceMaterial(kind: SurfaceMaterialKind.menu, material: Material(
              shape: widget.route.shape ?? popupMenuTheme.shape ?? defaults.shape,
              color: widget.route.color ?? popupMenuTheme.color ?? defaults.color,
              clipBehavior: widget.clipBehavior,
-@@ -815,7 +816,7 @@
-               heightFactor: height.evaluate(widget.route.animation!),
-               child: child,
-             ),
+@@ -811,16 +783,7 @@
+                 widget.route.surfaceTintColor ??
+                 popupMenuTheme.surfaceTintColor ??
+                 defaults.surfaceTintColor,
+-            child: Align(
+-              alignment: AlignmentDirectional.topEnd,
+-              widthFactor: width.evaluate(widget.route.animation!),
+-              heightFactor: height.evaluate(widget.route.animation!),
+-              child: child,
+-            ),
 -          ),
-+          )),
-         );
-       },
-       child: child,
+-        );
+-      },
+-      child: child,
+-    );
++            child: child,
++          ));
+   }
+ }
+@@ -1002,7 +965,7 @@
+         parent: super.createAnimation(),
+         curve: popUpAnimationStyle?.curve ?? Curves.linear,
+         reverseCurve:
+-            popUpAnimationStyle?.reverseCurve ?? const Interval(0.0, _kMenuCloseIntervalEnd),
++            popUpAnimationStyle?.reverseCurve ?? Curves.linear,
+       );
+     }
+     return super.createAnimation();
+@@ -1017,7 +980,19 @@
+   }
+-
++
+   @override
+-  Duration get transitionDuration => popUpAnimationStyle?.duration ?? _kMenuDuration;
++  Duration get transitionDuration => popUpAnimationStyle?.duration ?? SurfaceMenuSpring.enter;
++
++  @override
++  Duration get reverseTransitionDuration =>
++      popUpAnimationStyle?.reverseDuration ?? popUpAnimationStyle?.duration ?? SurfaceMenuSpring.exit;
++
++  double? closingFrom;
++
++  @override
++  bool didPop(T? result) {
++    closingFrom = animation!.value;
++    return super.didPop(result);
++  }
+-
++
+   @override
+   bool get barrierDismissible => true;
+@@ -1065,16 +1040,32 @@
+       removeRight: true,
+       child: LayoutBuilder(
+         builder: (BuildContext context, BoxConstraints constraints) {
++          final anchor = positionBuilder?.call(context, constraints) ?? position!;
+           return CustomSingleChildLayout(
+             delegate: _PopupMenuRouteLayout(
+-              positionBuilder?.call(context, constraints) ?? position!,
++              anchor,
+               itemSizes,
+               selectedItemIndex,
+               Directionality.of(context),
+               mediaQuery.padding,
+               _avoidBounds(mediaQuery),
+             ),
+-            child: capturedThemes.wrap(menu),
++            child: AnimatedBuilder(
++              animation: animation,
++              child: capturedThemes.wrap(menu),
++              builder: (context, child) {
++                if (mediaQuery.disableAnimations) return child!;
++                final t = animation.value.clamp(0.0, 1.0);
++                final start = closingFrom ?? t;
++                final remaining = start > 0 ? (t / start).clamp(0.0, 1.0) : 0.0;
++                return Transform.scale(
++                  alignment: Alignment(anchor.left > anchor.right ? 1 : -1,
++                      anchor.top > anchor.bottom ? 1 : -1),
++                  scale: SurfaceMenuSpring.scale(start, remaining),
++                  child: child,
++                );
++              },
++            ),
+           );
+         },
+       ),
 --- a/lib/src/bottom_sheet.dart
 +++ b/lib/src/bottom_sheet.dart
 @@ -19,6 +19,7 @@

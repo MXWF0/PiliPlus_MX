@@ -8,7 +8,6 @@ import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
-import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/mx/appearance/main_wallpaper.dart';
 import 'package:PiliPlus/mx/config/config_bus.dart';
@@ -23,6 +22,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,19 +175,29 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget? get _bottomNav {
+    final content = Pref.navContent;
+    final both = content == NavContent.both;
+    final labels = both ? null : NavigationDestinationLabelBehavior.alwaysHide;
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
       if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
+            labelBehavior: labels,
+            height: Pref.floatingNavHeight,
+            itemWidth: Pref.floatingNavWidth,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
             destinations: _mainController.navigationBars
                 .map(
                   (e) => FloatingNavigationDestination(
                     label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
+                    icon: _buildIcon(content: content, type: e),
+                    selectedIcon: _buildIcon(
+                      content: content,
+                      type: e,
+                      selected: true,
+                    ),
                   ),
                 )
                 .toList(),
@@ -196,6 +206,7 @@ class _MainAppState extends PopScopeState<MainApp>
       } else if (_mainController.enableMYBar) {
         bottomNav = Obx(
           () => NavigationBar(
+            labelBehavior: labels,
             maintainBottomViewPadding: true,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
@@ -203,8 +214,12 @@ class _MainAppState extends PopScopeState<MainApp>
                 .map(
                   (e) => NavigationDestination(
                     label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
+                    icon: _buildIcon(content: content, type: e),
+                    selectedIcon: _buildIcon(
+                      content: content,
+                      type: e,
+                      selected: true,
+                    ),
                   ),
                 )
                 .toList(),
@@ -213,6 +228,8 @@ class _MainAppState extends PopScopeState<MainApp>
       } else {
         bottomNav = Obx(
           () => BottomNavigationBar(
+            showSelectedLabels: both,
+            showUnselectedLabels: both,
             currentIndex: _mainController.selectedIndex.value,
             onTap: _mainController.setIndex,
             iconSize: 16,
@@ -223,8 +240,12 @@ class _MainAppState extends PopScopeState<MainApp>
                 .map(
                   (e) => BottomNavigationBarItem(
                     label: e.label,
-                    icon: _buildIcon(type: e),
-                    activeIcon: _buildIcon(type: e, selected: true),
+                    icon: _buildIcon(content: content, type: e),
+                    activeIcon: _buildIcon(
+                      content: content,
+                      type: e,
+                      selected: true,
+                    ),
                   ),
                 )
                 .toList(),
@@ -347,7 +368,8 @@ class _MainAppState extends PopScopeState<MainApp>
         !_mainController.useSideBar && MediaQuery.isPortraitOf(context);
     final destinations = _mainController.navigationBars;
     final useBottomNav = _mainController.useBottomNav;
-    final animate = !MediaQuery.disableAnimationsOf(context) &&
+    final animate =
+        !MediaQuery.disableAnimationsOf(context) &&
         (useBottomNav || _mainController.mainTabBarView);
     Widget child = Obx(
       () => MxDestinationView(
@@ -400,32 +422,20 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = EdgeInsets.only(right: _padding.right);
     }
 
+    final layout = MainLayout(
+      sideBar: sideBar,
+      bottomNav: bottomNav,
+      body: Padding(padding: padding, child: child),
+      onBottomNavHeightChanged: (height) {
+        if (mounted) _mainController.bottomNavHeight.value = height;
+      },
+    );
     child = Material(
-      child: ValueListenableBuilder(
-        valueListenable: MainWallpaper.instance.selected,
-        builder: (context, file, layout) => Stack(
-          fit: .expand,
-          children: [
-            if (file != null)
-              Obx(
-                () =>
-                    _mainController.navigationBars[_mainController
-                            .selectedIndex
-                            .value] ==
-                        NavigationBarType.mall
-                    ? const SizedBox.shrink()
-                    : MainWallpaperImage(file: file),
-              ),
-            ToolbarWallpaper(visible: file != null, child: layout!),
-          ],
-        ),
-        child: MainLayout(
-          sideBar: sideBar,
-          bottomNav: bottomNav,
-          body: Padding(padding: padding, child: child),
-          onBottomNavHeightChanged: (height) {
-            if (mounted) _mainController.bottomNavHeight.value = height;
-          },
+      child: Obx(
+        () => PageBackground(
+          page: '/${destinations[_mainController.selectedIndex.value].name}',
+          primary: true,
+          child: layout,
         ),
       ),
     );
@@ -447,8 +457,29 @@ class _MainAppState extends PopScopeState<MainApp>
     return child;
   }
 
-  Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
-    final icon = selected ? type.selectIcon : type.icon;
+  Widget _buildIcon({
+    required NavigationBarType type,
+    bool selected = false,
+    NavContent content = NavContent.both,
+  }) {
+    final icon = content == NavContent.labels
+        ? Builder(
+            builder: (context) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                type.label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: IconTheme.of(context).color,
+                ),
+              ),
+            ),
+          )
+        : selected
+        ? type.selectIcon
+        : type.icon;
     return type == .dynamics
         ? Obx(
             () {

@@ -1,10 +1,11 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+
 import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -69,8 +70,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(title: const Text('账号资料')),
+    return MxProgressiveScaffold(
+      title: const Text('账号资料'),
       body: _buildBody(),
     );
   }
@@ -134,6 +135,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       Loading() => m3eLoading,
       Success(:final response) => ListView(
         padding: EdgeInsets.only(
+          top: MxProgressiveScaffold.topInsetOf(context),
           bottom: MediaQuery.viewPaddingOf(context).bottom + 25,
         ),
         children: [

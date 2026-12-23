@@ -14,6 +14,7 @@ Future<bool> showConfirmDialog({
 }) async {
   return await showDialog<bool>(
         context: context,
+        animationStyle: WeekoStyle.dialogMotion(context),
         builder: (dialogContext) => WeekoDialog(
           title: title,
           content: content,
@@ -59,6 +60,7 @@ void showPgcFollowDialog({
 }) {
   showDialog(
     context: context,
+    animationStyle: WeekoStyle.dialogMotion(context),
     builder: (dialogContext) {
       final colors = ColorScheme.of(dialogContext);
       return SimpleDialog(

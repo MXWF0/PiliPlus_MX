@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/skeleton/fav_pgc_item.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -52,6 +53,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
           controller: _favPgcController.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const ToolbarInsetSliver(),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(

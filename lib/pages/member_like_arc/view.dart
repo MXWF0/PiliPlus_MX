@@ -3,7 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/member/coin_like_arc/item.dart';
 import 'package:PiliPlus/pages/member_coin_arc/widgets/item.dart';
@@ -44,17 +44,16 @@ class _MemberLikeArcPageState extends State<MemberLikeArcPage> {
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Text(
-          '${widget.mid == mid ? '我' : '${widget.name}'}的推荐',
-        ),
+    return MxProgressiveScaffold(
+      title: Text(
+        '${widget.mid == mid ? '我' : '${widget.name}'}的推荐',
       ),
       body: refreshIndicator(
         onRefresh: _ctr.onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const MxToolbarSpacer(),
             SliverPadding(
               padding: EdgeInsets.only(
                 top: 7,

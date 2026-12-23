@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
@@ -146,7 +147,9 @@ class _DynTopicPageState extends State<DynTopicPage>
             right: kFloatingActionButtonMargin + padding.right,
             bottom: kFloatingActionButtonMargin + padding.bottom,
           ),
-          child: FloatingActionButton(
+          child: MxCircleIsland(
+            size: 56,
+            haptic: false,
             onPressed: () {
               if (_controller.isLogin) {
                 CreateDynPanel.onCreateDyn(
@@ -161,7 +164,7 @@ class _DynTopicPageState extends State<DynTopicPage>
               }
             },
             tooltip: '参与话题',
-            child: const Icon(CustomIcons.topic_tag, size: 20),
+            icon: const Icon(CustomIcons.topic_tag, size: 20),
           ),
         ),
       ),

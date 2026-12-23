@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -204,7 +206,9 @@ class _DynMentionPanelState
                         ? .zero
                         : const Offset(0, 3),
                     duration: const Duration(milliseconds: 120),
-                    child: FloatingActionButton(
+                    child: MxCircleIsland(
+                      size: 56,
+                      haptic: false,
                       onPressed: () {
                         if (_controller.mentionList.isNullOrEmpty) {
                           _controller.showBtn.value = false;
@@ -213,7 +217,7 @@ class _DynMentionPanelState
                         Get.back(result: _controller.mentionList);
                         _controller.showBtn.value = false;
                       },
-                      child: const Icon(Icons.check),
+                      icon: const Icon(Icons.check),
                     ),
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
@@ -42,6 +43,7 @@ class _LiveSearchChildPageState extends State<LiveSearchChildPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          const ToolbarInsetSliver(),
           SliverPadding(
             padding: EdgeInsets.only(
               top: padding,

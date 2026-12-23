@@ -33,15 +33,11 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
       context,
       maxWidth: 512,
       padding: padding,
-      child: theme.brightness == Brightness.dark
-          ? Theme(
-              data: AdvancedMaterials.playerTheme(
-                theme,
-                enabled: AdvancedMaterials.isEnabled(context),
-              ),
-              child: StatefulBuilder(builder: builder),
-            )
-          : StatefulBuilder(builder: builder),
+      panelTheme: AdvancedMaterials.playerTheme(
+        theme,
+        enabled: AdvancedMaterials.isEnabled(context),
+      ),
+      child: StatefulBuilder(builder: builder),
     );
   }
 

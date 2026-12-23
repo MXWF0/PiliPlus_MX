@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/mx/design/liquid_glass.dart';
 import 'package:PiliPlus/utils/soft_dynamic_colors.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
@@ -147,6 +148,30 @@ abstract final class AdvancedMaterials {
   static bool isEnabled(BuildContext context) =>
       Theme.of(context).extension<SurfaceMaterialTheme>()?.enabled == true;
 
+  static bool liquidEnabled(BuildContext context) =>
+      isEnabled(context) &&
+      isVariableBlurSupported &&
+      Pref.liquidGlass &&
+      opacitySettingFor(Theme.of(context).brightness) < 1;
+
+  static Widget capsule(
+    BuildContext context,
+    Widget child, {
+    bool enabled = true,
+  }) {
+    if (!enabled || !liquidEnabled(context)) return child;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: LiquidGlass(
+        shape: const StadiumBorder(),
+        dark: Theme.of(context).brightness == Brightness.dark,
+        blur: Pref.advancedMaterialBlur,
+        fallback: floatingBarBlur,
+        child: child,
+      ),
+    );
+  }
+
   static BorderSide glassBorderSide(Brightness brightness) =>
       brightness == Brightness.dark
       ? const BorderSide(color: Color(0x26FFFFFF), width: 0.9)
@@ -205,6 +230,10 @@ abstract final class AdvancedMaterials {
 
   static double defaultOpacityFor(Brightness brightness) =>
       brightness == Brightness.dark ? defaultDarkOpacity : defaultLightOpacity;
+
+  // Glass gets its contrast from the sampled image. Keep the opaque end of
+  // the slider, but avoid painting half the lens over with the acrylic tint.
+  static double lensTint(double alpha) => alpha * (.18 + .82 * alpha * alpha);
 
   static double opacitySettingFor(Brightness brightness) =>
       brightness == Brightness.dark
@@ -382,8 +411,23 @@ abstract final class AdvancedMaterials {
           );
         }
         final baseShape = material.shape ?? const RoundedRectangleBorder();
+        final liquid =
+            glassEnabled &&
+            !appBar &&
+            !playerOverlay &&
+            isVariableBlurSupported &&
+            Pref.liquidGlass &&
+            opacity < 1;
+        if (liquid && floating) opacity = lensTint(opacity);
+        if (liquid && !floating && material.color != playerMenuColor) {
+          opacity = (opacity + lensTint(opacity)) / 2;
+        }
         final useGlassOverlay =
-            glassEnabled && progress > 0 && !appBar && material.child != null;
+            glassEnabled &&
+            progress > 0 &&
+            !appBar &&
+            !liquid &&
+            material.child != null;
         final body = useGlassOverlay
             ? wrapAcrylicOverlay(
                 shape: baseShape,
@@ -426,10 +470,18 @@ abstract final class AdvancedMaterials {
           shadowColor:
               material.shadowColor ??
               scheme.shadow.withValues(alpha: isDark ? .48 : .18),
-          child: BackdropFilter(
-            filter: blurFilter,
-            child: foreground,
-          ),
+          child: liquid
+              ? LiquidGlass(
+                  shape: baseShape,
+                  dark: isDark,
+                  blur: blurRadius ?? Pref.advancedMaterialBlur,
+                  fallback: blurFilter,
+                  child: foreground,
+                )
+              : BackdropFilter(
+                  filter: blurFilter,
+                  child: foreground,
+                ),
         );
       },
     );

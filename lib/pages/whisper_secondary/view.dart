@@ -1,5 +1,4 @@
 import 'package:PiliPlus/common/skeleton/whisper_item.dart';
-import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
@@ -99,13 +98,7 @@ class _WhisperSecPageState extends State<WhisperSecPage> {
   Widget _buildBody(LoadingState<List<Session>?> loadingState) {
     switch (loadingState) {
       case Loading():
-        return const SliverPrototypeExtentList(
-          prototypeItem: WhisperItemSkeleton(),
-          delegate: SliverSingleChildDelegate(
-            count: 12,
-            child: WhisperItemSkeleton(),
-          ),
-        );
+        return const WhisperItemSkeleton();
       case Success(:final response):
         if (response != null && response.isNotEmpty) {
           final divider = Divider(

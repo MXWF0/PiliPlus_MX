@@ -9,6 +9,8 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart' as pili;
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
+import 'package:PiliPlus/mx/design/mx_dual_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
@@ -427,6 +429,34 @@ void main() {
   );
 
   testWidgets(
+    'a new drag takes over a partially settled bar without a second dead zone',
+    (tester) async {
+      Get.put<AccountService>(_Account());
+      final shell = Get.put<MainController>(_Shell(sync: true));
+      final key = GlobalKey<_PageState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: _Page(key: key)),
+        ),
+      );
+      key.currentState!.scroll.jumpTo(200);
+      await tester.pumpAndSettle();
+      shell.bottomBarSettling.value = true;
+      shell.bottomNavVisibility.value = .5;
+      key.currentState!.drag(
+        [-6],
+        afterUpdate: () {
+          expect(
+            shell.barOffset!.value,
+            closeTo(Style.topBarHeight * .5 - 6, .01),
+          );
+        },
+      );
+      expect(shell.barOffset!.value, 0);
+    },
+  );
+
+  testWidgets(
     'synchronous bars ignore jitter, keep their position on short reversal, and restore on resume',
     (tester) async {
       Get.put<AccountService>(_Account());
@@ -583,6 +613,281 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('dual toolbar opens in place and restores tab offsets', (
+    tester,
+  ) async {
+    final tabs = TabController(length: 2, vsync: tester);
+    final lists = List.generate(2, (_) => ScrollController());
+    final dragEpoch = ValueNotifier(0);
+    addTearDown(dragEpoch.dispose);
+    addTearDown(tabs.dispose);
+    for (final list in lists) {
+      addTearDown(list.dispose);
+    }
+    const scheme = ColorScheme.dark();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: scheme,
+          extensions: [AdvancedMaterials.theme(scheme, enabled: true)],
+        ),
+        home: Material(
+          child: ScrollUnderToolbar(
+            controller: tabs,
+            extent: 98,
+            collapseExtent: 52,
+            onVerticalDrag: () => dragEpoch.value++,
+            keepBackdropAtTop: true,
+            leadingSpaces: const {},
+            underlaps: const {0, 1},
+            toolbar: const SizedBox.shrink(),
+            toolbarAtOffset: (offset) => MxDualToolbar(
+              collapse: offset / 52,
+              toolbar: const SizedBox(height: 52, child: Icon(Icons.search)),
+              controller: tabs,
+              labels: const ['推荐', '热门'],
+              dismissOnScroll: dragEpoch,
+              onSelect: (_) {},
+            ),
+            pages: [
+              for (final list in lists)
+                ListView.builder(
+                  key: PageStorageKey(list),
+                  controller: list,
+                  itemCount: 100,
+                  itemExtent: 80,
+                  itemBuilder: (_, i) => Text('row $i'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final arrow = find.byIcon(Icons.keyboard_arrow_down_rounded);
+    final toolbar = find.byType(MxDualToolbar);
+    double height() => tester.getSize(toolbar).height;
+    expect(height(), 98);
+    lists.first.jumpTo(18);
+    await tester.pump();
+    expect(height(), inExclusiveRange(46, 98));
+    await tester.pumpAndSettle();
+    expect(height(), 98);
+    expect(lists.first.offset, 18);
+    lists.first.jumpTo(350);
+    await tester.pumpAndSettle();
+    lists.first.jumpTo(330);
+    await tester.pumpAndSettle();
+    expect(height(), 46);
+    lists.first.jumpTo(450);
+    await tester.pumpAndSettle();
+    expect(height(), 46);
+    // After the initial direction threshold, reversing just 8 dp midway
+    // must move the bar immediately instead of waiting another 24 dp.
+    final drag = await tester.startGesture(const Offset(300, 280));
+    await drag.moveBy(const Offset(0, 25));
+    await tester.pump();
+    await drag.moveBy(const Offset(0, 50));
+    await tester.pump();
+    final partial = height();
+    expect(partial, inExclusiveRange(46, 98));
+    await drag.moveBy(const Offset(0, -8));
+    await tester.pump();
+    expect(height(), lessThan(partial));
+    await drag.up();
+    await tester.pumpAndSettle();
+    lists.first.jumpTo(450);
+    await tester.pumpAndSettle();
+    // A substantial reverse gesture reveals the two rows even far from top.
+    lists.first.jumpTo(365);
+    await tester.pumpAndSettle();
+    expect(height(), 98);
+    expect(lists.first.offset, 365);
+    lists.first.jumpTo(450);
+    await tester.pumpAndSettle();
+    expect(height(), 46);
+    expect(find.byType(MxContinuousBlurStack), findsOneWidget);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(height(), 46);
+    // Scrolling the content closes the temporary expanded capsule even if
+    // its compact fold fraction is already one and does not change.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -70));
+    await tester.pumpAndSettle();
+    expect(arrow.hitTestable(), findsOneWidget);
+    final savedOffset = lists.first.offset;
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, '热门'));
+    await tester.pumpAndSettle();
+    expect(tabs.index, 1);
+    expect(height(), 98);
+    await tester.timedDragFrom(
+      const Offset(90, 300),
+      const Offset(620, 0),
+      const Duration(milliseconds: 420),
+    );
+    await tester.pumpAndSettle();
+    expect(tabs.index, 0);
+    expect(lists.first.offset, savedOffset);
+    expect(height(), 46);
+    lists.first.jumpTo(7);
+    await tester.pumpAndSettle();
+    expect(height(), 98);
+    expect(lists.first.offset, 7);
+    lists.first.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(height(), 98);
+  });
+
+  testWidgets(
+    'mixed pinned and underlapping category transitions stay continuous',
+    (
+      tester,
+    ) async {
+      final tabs = TabController(length: 3, vsync: tester);
+      final list = ScrollController();
+      addTearDown(tabs.dispose);
+      addTearDown(list.dispose);
+      const scheme = ColorScheme.light();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: scheme,
+            extensions: [AdvancedMaterials.theme(scheme, enabled: true)],
+          ),
+          home: Material(
+            child: ScrollUnderToolbar(
+              controller: tabs,
+              extent: 98,
+              collapseExtent: 52,
+              keepBackdropAtTop: true,
+              leadingSpaces: const {},
+              underlaps: const {0, 2},
+              toolbar: const SizedBox.shrink(),
+              toolbarAtOffset: (offset) => MxDualToolbar(
+                collapse: offset / 52,
+                toolbar: const SizedBox(height: 52, child: Icon(Icons.search)),
+                controller: tabs,
+                labels: const ['推荐', '直播', '热门'],
+                onSelect: (_) {},
+              ),
+              pages: [
+                ListView.builder(
+                  controller: list,
+                  itemCount: 100,
+                  itemExtent: 80,
+                  itemBuilder: (_, i) => Text('row $i'),
+                ),
+                const SizedBox.expand(),
+                const SizedBox.expand(),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      double height() => tester.getSize(find.byType(MxDualToolbar)).height;
+      list.jumpTo(500);
+      await tester.pumpAndSettle();
+      expect(height(), 46);
+      tabs.animateTo(1, duration: const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(height(), inExclusiveRange(46, 98));
+      // Retarget before the first animation finishes. Starting height must be
+      // the currently visible geometry, not the pinned page's final height.
+      final current = height();
+      tabs.animateTo(0, duration: const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(height(), closeTo(current, 1));
+      await tester.pumpAndSettle();
+      expect(height(), 46);
+      expect(list.offset, 500);
+      tabs.animateTo(2, duration: const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(height(), inExclusiveRange(46, 98));
+      await tester.pumpAndSettle();
+      expect(height(), 98);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('six categories expand in place on a narrow dark wallpaper', (
+    tester,
+  ) async {
+    final tabs = TabController(length: 6, vsync: tester, initialIndex: 1);
+    final fold = ValueNotifier(0.0);
+    addTearDown(tabs.dispose);
+    addTearDown(fold.dispose);
+    const scheme = ColorScheme.dark();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: scheme,
+          extensions: [AdvancedMaterials.theme(scheme, enabled: true)],
+        ),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              child: ToolbarWallpaper(
+                visible: true,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: fold,
+                  builder: (context, value, _) => SizedBox(
+                    height: 98 - 52 * value,
+                    child: MxDualToolbar(
+                      collapse: value,
+                      toolbar: const SizedBox(
+                        height: 52,
+                        child: Icon(Icons.search),
+                      ),
+                      controller: tabs,
+                      labels: const ['直播', '推荐', '热门', '分区', '番剧', '影视'],
+                      onSelect: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Tab), findsNWidgets(6));
+    final header = find.byType(MxDualToolbar);
+    double actionY() =>
+        tester.getCenter(find.byIcon(Icons.search)).dy -
+        tester.getTopLeft(header).dy;
+    final pinnedY = actionY();
+    for (final value in [.15, .4, .6, .9, 1.0]) {
+      fold.value = value;
+      await tester.pump();
+      expect(actionY(), closeTo(pinnedY, .01));
+      expect(tester.takeException(), isNull);
+    }
+    final toolbar = find.byType(MxDualToolbar);
+    final arrow = find.byIcon(Icons.keyboard_arrow_down_rounded);
+    expect(tester.getSize(toolbar).height, 46);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(toolbar).height, 46);
+    expect(find.byType(Tab), findsNWidgets(6));
+    await tester.tap(find.widgetWithText(Tab, '热门'));
+    await tester.pumpAndSettle();
+    expect(tabs.index, 2);
+    expect(tester.getSize(toolbar).height, 46);
+    expect(arrow.hitTestable(), findsOneWidget);
+    fold.value = 0.0;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(toolbar).height, 98);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'non-underlap padding reacts without rebuilding a second toolbar',

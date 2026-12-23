@@ -81,6 +81,7 @@ class _SeasonSeriesPageState extends State<SeasonSeriesPage>
                           ? item.meta!.seasonId
                           : item.meta!.seriesId;
                       Get.to(
+                        routeName: '/seriesList',
                         SimpleScaffold(
                           appBar: AppBar(title: Text(item.meta!.name!)),
                           body: ViewSafeArea(

@@ -70,6 +70,7 @@ abstract final class ImGrpc {
         paginationParams: PaginationParams(offsets: offset?.entries),
       ),
       SessionMainReply.fromBuffer,
+      isolate: true,
     );
   }
 

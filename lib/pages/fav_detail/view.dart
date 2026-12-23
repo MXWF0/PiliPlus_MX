@@ -1,6 +1,7 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/list_body.dart';
-import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -103,7 +104,8 @@ class _FavDetailPageState extends State<FavDetailPage>
                               controller.setIsPlayAll(
                                 details.localPosition.dx < controller.dx,
                               ),
-                          child: FloatingActionButton(
+                          child: MxCircleIsland(
+                            size: 56,
                             onPressed: () {
                               if (controller.isPlayAll.value) {
                                 controller.toViewPlayAll();
@@ -112,7 +114,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                               }
                             },
                             tooltip: '播放全部',
-                            child: const Icon(Icons.playlist_play),
+                            icon: const Icon(Icons.playlist_play, size: 26),
                           ),
                         ),
                       )
@@ -150,30 +152,33 @@ class _FavDetailPageState extends State<FavDetailPage>
   }
 
   Widget _buildHeader(bool enableMultiSelect, ThemeData theme) {
-    return SliverAppBar.medium(
-      leadingWidth: enableMultiSelect ? 125 : null,
+    return MxCollectionHeader(
+      leadingWidth: enableMultiSelect ? 110 : null,
       leading: enableMultiSelect
           ? Row(
               mainAxisSize: .min,
               children: [
-                IconButton(
+                const SizedBox(width: 8),
+                MxCircleIsland(
                   tooltip: '取消',
                   onPressed: controller.handleSelect,
                   icon: const Icon(Icons.close_outlined),
                 ),
-                Obx(
-                  () {
-                    return Text(
-                      '已选: ${controller.checkedCount}',
-                      style: const TextStyle(fontSize: 15),
-                    );
-                  },
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Obx(
+                      () => Text(
+                        '已选: ${controller.checkedCount}',
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             )
           : null,
       expandedHeight: kToolbarHeight + 127,
-      pinned: true,
       title: enableMultiSelect
           ? null
           : Column(
@@ -181,6 +186,8 @@ class _FavDetailPageState extends State<FavDetailPage>
               children: [
                 Text(
                   controller.folderInfo.value.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,
                 ),
                 Text(
@@ -196,7 +203,7 @@ class _FavDetailPageState extends State<FavDetailPage>
 
   List<Widget> _actions(ThemeData theme) {
     return [
-      IconButton(
+      MxIslandAction(
         tooltip: '搜索',
         onPressed: () {
           final folderInfo = controller.folderInfo.value;
@@ -217,8 +224,7 @@ class _FavDetailPageState extends State<FavDetailPage>
         final attr = controller.folderInfo.value.attr;
         return attr == -1 || !BiliUtils.isPublicFav(attr)
             ? const SizedBox.shrink()
-            : IconButton(
-                iconSize: 22,
+            : MxIslandAction(
                 tooltip: '分享',
                 onPressed: () => ShareUtils.shareText(
                   'https://www.bilibili.com/medialist/detail/ml${controller.mediaId}',
@@ -325,12 +331,15 @@ class _FavDetailPageState extends State<FavDetailPage>
             ];
           },
         ),
-      const SizedBox(width: 10),
     ];
   }
 
   List<Widget> _selectActions(ThemeData theme) {
-    final btnStyle = TextButton.styleFrom(visualDensity: .compact);
+    final btnStyle = TextButton.styleFrom(
+      visualDensity: .compact,
+      minimumSize: const Size(42, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+    );
     final textStyle = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     return [
       TextButton(
@@ -368,7 +377,6 @@ class _FavDetailPageState extends State<FavDetailPage>
           style: TextStyle(color: theme.colorScheme.error),
         ),
       ),
-      const SizedBox(width: 10),
     ];
   }
 
@@ -445,20 +453,17 @@ class _FavDetailPageState extends State<FavDetailPage>
                             return const SizedBox.shrink();
                           }
                           bool isFav = folderInfo.favState == 1;
-                          return iconButton(
-                            size: 28,
-                            iconSize: 18,
+                          return MxCircleIsland(
+                            size: 32,
                             tooltip: '${isFav ? '取消' : ''}收藏',
                             onPressed: () => controller.onFav(isFav),
-                            icon: isFav
-                                ? const Icon(Icons.favorite)
-                                : const Icon(Icons.favorite_border),
-                            bgColor: isFav
-                                ? theme.colorScheme.secondaryContainer
-                                : theme.colorScheme.onInverseSurface,
-                            iconColor: isFav
-                                ? theme.colorScheme.onSecondaryContainer
-                                : theme.colorScheme.onSurfaceVariant,
+                            icon: Icon(
+                              isFav ? Icons.favorite : Icons.favorite_border,
+                              size: 18,
+                            ),
+                            foregroundColor: isFav
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurface,
                           );
                         }),
                       ),

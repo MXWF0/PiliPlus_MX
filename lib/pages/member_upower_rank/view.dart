@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -5,7 +7,6 @@ import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/upower_rank/rank_info.dart';
@@ -77,6 +78,7 @@ class _UpowerRankPageState extends State<UpowerRankPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          const ToolbarInsetSliver(),
           SliverPadding(
             padding: EdgeInsets.only(bottom: padding.bottom + 100),
             sliver: Obx(
@@ -87,10 +89,12 @@ class _UpowerRankPageState extends State<UpowerRankPage>
       ),
     );
     if (widget.privilegeType == null) {
-      return SimpleScaffold(
-        appBar: AppBar(
-          title: Text('$_name的充电排行榜${_count == null ? '' : '($_count)'}'),
-          actions: [
+      final heading = Text(
+        '$_name的充电排行榜${_count == null ? '' : '($_count)'}',
+      );
+      final buttons = <Widget>[
+        MxToolbarActions(
+          children: [
             TextButton(
               onPressed: () => Get.toNamed(
                 '/webview',
@@ -99,12 +103,15 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                       'https://member.bilibili.com/mall/upower-pay?mid=$_upMid&oid=$_upMid',
                 },
               ),
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
               child: const Text('充电'),
             ),
-            const SizedBox(width: 12),
           ],
         ),
+      ];
+      return SimpleScaffold(
         body: Padding(
           padding: EdgeInsets.only(left: padding.left, right: padding.right),
           child: Obx(
@@ -115,56 +122,59 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                       length: tabs.length,
                       child: Builder(
                         builder: (context) {
-                          return Column(
-                            children: [
-                              TabBar(
-                                isScrollable: true,
-                                tabAlignment: TabAlignment.start,
-                                tabs: tabs
-                                    .map(
-                                      (e) => Tab(
-                                        text:
-                                            '${e.name!}(${e.memberTotal ?? 0})',
-                                      ),
-                                    )
-                                    .toList(),
-                                onTap: (index) {
-                                  if (!DefaultTabController.of(
-                                    context,
-                                  ).indexIsChanging) {
-                                    try {
-                                      if (index == 0) {
-                                        _controller.animateToTop();
-                                      } else {
-                                        Get.find<UpowerRankController>(
-                                          tag:
-                                              '$_upMid${tabs[index].privilegeType}',
-                                        ).animateToTop();
-                                      }
-                                    } catch (_) {}
-                                  }
-                                },
-                              ),
-                              Expanded(
-                                child: tabBarView(
-                                  children: [
-                                    KeepAliveWrapper(child: child),
-                                    ...tabs
-                                        .skip(1)
-                                        .map(
-                                          (e) => UpowerRankPage(
-                                            privilegeType: e.privilegeType,
-                                          ),
-                                        ),
-                                  ],
-                                ),
-                              ),
+                          return MxTabbedToolbar(
+                            title: heading,
+                            actions: buttons,
+                            tabs: TabBar(
+                              isScrollable: true,
+                              tabAlignment: TabAlignment.start,
+                              tabs: tabs
+                                  .map(
+                                    (e) => Tab(
+                                      text: '${e.name!}(${e.memberTotal ?? 0})',
+                                    ),
+                                  )
+                                  .toList(),
+                              onTap: (index) {
+                                if (!DefaultTabController.of(
+                                  context,
+                                ).indexIsChanging) {
+                                  try {
+                                    if (index == 0) {
+                                      _controller.animateToTop();
+                                    } else {
+                                      Get.find<UpowerRankController>(
+                                        tag:
+                                            '$_upMid${tabs[index].privilegeType}',
+                                      ).animateToTop();
+                                    }
+                                  } catch (_) {}
+                                }
+                              },
+                            ),
+                            pages: [
+                              KeepAliveWrapper(child: child),
+                              ...tabs
+                                  .skip(1)
+                                  .map(
+                                    (e) => UpowerRankPage(
+                                      privilegeType: e.privilegeType,
+                                    ),
+                                  ),
                             ],
                           );
                         },
                       ),
                     )
-                  : child;
+                  : MxProgressiveScaffold(
+                      title: heading,
+                      actions: buttons,
+                      body: ToolbarScrollInset(
+                        extent: MxProgressiveScaffold.topInsetOf(context),
+                        onLeadingExtent: (_) {},
+                        child: child,
+                      ),
+                    );
             },
           ),
         ).constraintWidth(),

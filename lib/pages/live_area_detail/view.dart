@@ -1,7 +1,8 @@
-import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/live/live_area_list/area_item.dart';
@@ -45,14 +46,17 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
     final ThemeData theme = Theme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
-      appBar: AppBar(
+      appBar: MxProgressiveAppBar(
         title: Text(widget.parentName),
         actions: [
-          IconButton(
-            onPressed: () => Get.to(const LiveSearchPage()),
-            icon: const Icon(Icons.search),
+          MxToolbarActions(
+            children: [
+              IconButton(
+                onPressed: () => Get.to(const LiveSearchPage()),
+                icon: const Icon(Icons.search),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
         ],
       ),
       body: Padding(
@@ -74,71 +78,55 @@ class _LiveAreaDetailPageState extends State<LiveAreaDetailPage> {
       Loading() => const SizedBox.shrink(),
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TabBar(
-                          dividerHeight: 0,
-                          isScrollable: true,
-                          tabAlignment: TabAlignment.start,
-                          dividerColor: Colors.transparent,
-                          controller: _controller.tabController,
-                          tabs: response
-                              .map((e) => Tab(text: e.name ?? ''))
-                              .toList(),
-                          onTap: (index) {
-                            try {
-                              if (!_controller.tabController!.indexIsChanging) {
-                                final item = response[index];
-                                Get.find<LiveAreaChildController>(
-                                  tag: '${item.id}${item.parentId}',
-                                ).animateToTop();
-                              }
-                            } catch (_) {}
-                          },
-                        ),
-                      ),
-                      iconButton(
-                        iconSize: 20,
-                        tooltip:
-                            '切换${_controller.showFirstFrame ? '封面' : '首帧'}',
-                        icon: _controller.showFirstFrame
-                            ? const Icon(MdiIcons.alphaFBox)
-                            : const Icon(MdiIcons.image),
-                        onPressed: () {
-                          _controller.showFirstFrame =
-                              !_controller.showFirstFrame;
-                          setState(() {});
-                        },
-                      ),
-                      iconButton(
-                        iconSize: 20,
-                        tooltip: '显示菜单',
-                        icon: const Icon(Icons.menu),
-                        onPressed: () =>
-                            _showTags(context, theme, bottom, response),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: tabBarView(
-                      controller: _controller.tabController,
-                      children: response
-                          .map(
-                            (e) => LiveAreaChildPage(
-                              areaId: e.id,
-                              parentAreaId: e.parentId,
-                              showFirstFrame: _controller.showFirstFrame,
-                            ),
-                          )
-                          .toList(),
+            ? MxTabStrip(
+                tabs: TabBar(
+                  dividerHeight: 0,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: Colors.transparent,
+                  controller: _controller.tabController,
+                  tabs: response.map((e) => Tab(text: e.name ?? '')).toList(),
+                  onTap: (index) {
+                    try {
+                      if (!_controller.tabController!.indexIsChanging) {
+                        final item = response[index];
+                        Get.find<LiveAreaChildController>(
+                          tag: '${item.id}${item.parentId}',
+                        ).animateToTop();
+                      }
+                    } catch (_) {}
+                  },
+                ),
+                actions: MxToolbarActions(
+                  children: [
+                    MxIslandAction(
+                      tooltip: '切换${_controller.showFirstFrame ? '封面' : '首帧'}',
+                      icon: _controller.showFirstFrame
+                          ? const Icon(MdiIcons.alphaFBox)
+                          : const Icon(MdiIcons.image),
+                      onPressed: () {
+                        _controller.showFirstFrame =
+                            !_controller.showFirstFrame;
+                        setState(() {});
+                      },
                     ),
-                  ),
-                ],
+                    MxIslandAction(
+                      tooltip: '显示菜单',
+                      icon: const Icon(Icons.menu),
+                      onPressed: () =>
+                          _showTags(context, theme, bottom, response),
+                    ),
+                  ],
+                ),
+                pages: response
+                    .map(
+                      (e) => LiveAreaChildPage(
+                        areaId: e.id,
+                        parentAreaId: e.parentId,
+                        showFirstFrame: _controller.showFirstFrame,
+                      ),
+                    )
+                    .toList(),
               )
             : LiveAreaChildPage(
                 areaId: widget.areaId,

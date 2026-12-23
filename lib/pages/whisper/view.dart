@@ -1,11 +1,11 @@
 import 'package:PiliPlus/common/skeleton/whisper_item.dart';
-import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/mx/design/mx_popover_menu.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/pages/whisper/controller.dart';
 import 'package:PiliPlus/pages/whisper/widgets/item.dart';
@@ -25,6 +25,33 @@ class WhisperPage extends StatefulWidget {
 
 class _WhisperPageState extends State<WhisperPage> {
   final _controller = Get.put(WhisperController());
+  Animation<double>? _entry;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    _entry?.removeStatusListener(_finishEntry);
+    _entry =
+        animation != null &&
+            animation.status == AnimationStatus.forward &&
+            !MediaQuery.disableAnimationsOf(context)
+        ? animation
+        : null;
+    _entry?.addStatusListener(_finishEntry);
+  }
+
+  void _finishEntry(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _entry!.removeStatusListener(_finishEntry);
+    setState(() => _entry = null);
+  }
+
+  @override
+  void dispose() {
+    _entry?.removeStatusListener(_finishEntry);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +78,9 @@ class _WhisperPageState extends State<WhisperPage> {
                   ),
                   icon: const Icon(Icons.account_circle_outlined),
                 ),
-                if (outsideItem != null && outsideItem.isNotEmpty)
+                if (_entry == null &&
+                    outsideItem != null &&
+                    outsideItem.isNotEmpty)
                   for (final e in outsideItem)
                     MxIslandAction(
                       tooltip: e.hasTitle() ? e.title : null,
@@ -62,7 +91,9 @@ class _WhisperPageState extends State<WhisperPage> {
                       ),
                       icon: e.type.icon,
                     ),
-                if (threeDotItems != null && threeDotItems.isNotEmpty)
+                if (_entry == null &&
+                    threeDotItems != null &&
+                    threeDotItems.isNotEmpty)
                   Builder(
                     builder: (btnContext) => MxIslandAction(
                       tooltip: MaterialLocalizations.of(btnContext)
@@ -107,7 +138,11 @@ class _WhisperPageState extends State<WhisperPage> {
             _buildTopItems(padding),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(() => _buildBody(_controller.loadingState.value)),
+              // Requests run in parallel with entry. Keep avatar decoding and
+              // the first list layout out of the slide, even on a fast response.
+              sliver: _entry == null
+                  ? Obx(() => _buildBody(_controller.loadingState.value))
+                  : const WhisperItemSkeleton(shimmer: false),
             ),
           ],
         ),
@@ -118,13 +153,7 @@ class _WhisperPageState extends State<WhisperPage> {
   Widget _buildBody(LoadingState<List<Session>?> loadingState) {
     switch (loadingState) {
       case Loading():
-        return const SliverPrototypeExtentList(
-          prototypeItem: WhisperItemSkeleton(),
-          delegate: SliverSingleChildDelegate(
-            count: 12,
-            child: WhisperItemSkeleton(),
-          ),
-        );
+        return const WhisperItemSkeleton();
       case Success(:final response):
         if (response != null && response.isNotEmpty) {
           final divider = Divider(
@@ -170,53 +199,55 @@ class _WhisperPageState extends State<WhisperPage> {
           children: List.generate(_controller.msgFeedTopItems.length, (index) {
             final item = _controller.msgFeedTopItems[index];
             return Expanded(
-              child: InkWell(
-                borderRadius: const BorderRadius.all(Radius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Obx(
-                        () {
-                          final count = _controller.unreadCounts[index];
-                          return Badge(
-                            isLabelVisible: count > 0,
-                            label: Text(" $count "),
-                            alignment: Alignment.topRight,
-                            child: SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: MxIslandSurface(
-                                shape: const CircleBorder(),
-                                child: Icon(
-                                  item.icon,
-                                  size: 20,
-                                  color: ColorScheme.of(context).onSurface,
+              child: MxPressMotion(
+                child: InkWell(
+                  borderRadius: const BorderRadius.all(Radius.circular(20)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Obx(
+                          () {
+                            final count = _controller.unreadCounts[index];
+                            return Badge(
+                              isLabelVisible: count > 0,
+                              label: Text(" $count "),
+                              alignment: Alignment.topRight,
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: MxIslandSurface(
+                                  shape: const CircleBorder(),
+                                  child: Icon(
+                                    item.icon,
+                                    size: 20,
+                                    color: ColorScheme.of(context).onSurface,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.name,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.name,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
+                  onTap: () {
+                    if (!item.enabled) {
+                      SmartDialog.showToast('已禁用');
+                      return;
+                    }
+                    _controller.unreadCounts[index] = 0;
+                    Get.toNamed(item.route);
+                  },
                 ),
-                onTap: () {
-                  if (!item.enabled) {
-                    SmartDialog.showToast('已禁用');
-                    return;
-                  }
-                  _controller.unreadCounts[index] = 0;
-                  Get.toNamed(item.route);
-                },
               ),
             );
           }),

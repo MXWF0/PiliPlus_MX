@@ -109,10 +109,15 @@ void main() {
         (ModalRoute.of(target)! as PageRoute).reverseTransitionDuration,
         const Duration(milliseconds: 280),
       );
-      expect(
-        CoverTransitionData.motionCurve,
-        const Cubic(0.25, 0.1, 0.25, 1),
-      );
+      final curve = CoverTransitionData.motionCurve;
+      expect(curve.transform(.5), closeTo(.75, .001));
+      expect(curve.transform(.99), greaterThan(.9999));
+      for (var i = 1; i <= 100; i++) {
+        expect(
+          curve.transform(i / 100),
+          greaterThan(curve.transform((i - 1) / 100)),
+        );
+      }
       expect(find.byType(CoverVisual, skipOffstage: false), findsNWidgets(3));
       final activeFilters = find.byWidgetPredicate(
         (widget) => widget is ImageFiltered && widget.enabled,

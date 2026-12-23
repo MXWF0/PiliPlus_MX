@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -65,8 +67,8 @@ class _MainReplyPageState extends State<MainReplyPage>
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(title: const Text('查看评论')),
+    return MxProgressiveScaffold(
+      title: const Text('查看评论'),
       body: fabAnimWrapper(
         child: refreshIndicator(
           onRefresh: controller.onRefresh,
@@ -78,6 +80,7 @@ class _MainReplyPageState extends State<MainReplyPage>
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
+                const MxToolbarSpacer(),
                 buildReplyHeader(),
                 Obx(() => _buildBody(controller.loadingState.value)),
               ],
@@ -91,8 +94,10 @@ class _MainReplyPageState extends State<MainReplyPage>
             right: kFloatingActionButtonMargin + padding.right,
             bottom: kFloatingActionButtonMargin + padding.bottom,
           ),
-          child: FloatingActionButton(
-            heroTag: null,
+          child: MxCircleIsland(
+            size: 56,
+            haptic: false,
+
             onPressed: () {
               try {
                 feedBack();
@@ -104,7 +109,7 @@ class _MainReplyPageState extends State<MainReplyPage>
               } catch (_) {}
             },
             tooltip: '评论',
-            child: const Icon(Icons.reply),
+            icon: const Icon(Icons.reply),
           ),
         ),
       ),

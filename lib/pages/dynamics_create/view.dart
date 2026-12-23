@@ -651,6 +651,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       );
       final voteInfo = await Navigator.of(context).push<VoteInfo>(
         GetPageRoute(
+          settings: const RouteSettings(name: '/createVote'),
           page: () => CreateVotePage(
             voteId: voteItem?.id == null ? null : int.parse(voteItem!.id!),
           ),
@@ -862,6 +863,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
   Future<void> _onReserve() async {
     final ReserveInfoData? reserveInfo = await Navigator.of(context).push(
       GetPageRoute(
+        settings: const RouteSettings(name: '/createReserve'),
         page: () => CreateReservePage(sid: _reserveCard.value?.id),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -36,7 +37,7 @@ class _FavArticlePageState extends State<FavArticlePage>
         slivers: [
           SliverPadding(
             padding: EdgeInsets.only(
-              top: 7,
+              top: (ToolbarScrollInset.of(context)?.extent ?? 0) + 7,
               bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
             ),
             sliver: Obx(

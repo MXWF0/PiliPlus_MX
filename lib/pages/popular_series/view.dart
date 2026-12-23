@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
@@ -29,21 +29,20 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Obx(() {
-          final config = _controller.config.value;
-          if (config != null) {
-            return Text(config.name!);
-          }
-          return const Text('每周必看');
-        }),
-      ),
+    return MxProgressiveScaffold(
+      title: Obx(() {
+        final config = _controller.config.value;
+        if (config != null) {
+          return Text(config.name!);
+        }
+        return const Text('每周必看');
+      }),
       body: refreshIndicator(
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
           physics: ReloadScrollPhysics(controller: _controller),
           slivers: [
+            const MxToolbarSpacer(),
             ViewSliverSafeArea(
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),

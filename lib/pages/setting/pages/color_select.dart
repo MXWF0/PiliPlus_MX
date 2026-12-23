@@ -7,6 +7,7 @@ import 'package:PiliPlus/main.dart' show MyApp;
 import 'package:PiliPlus/models/common/theme/palette_style.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
+import 'package:PiliPlus/mx/config/config_bus.dart';
 import 'package:PiliPlus/mx/design/acrylic_preview.dart';
 import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/mx/design/theme_reveal.dart';
@@ -74,6 +75,10 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
 
   @override
   Widget build(BuildContext context) {
+    MxConfigScope.watch(context, MxConfigBus.domainOf(SettingBoxKey.liquidGlass));
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     final titleStyle = theme.textTheme.titleMedium!;
     final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
@@ -97,7 +102,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
               spacing: WeekoStyle.sectionSpacing,
               children: [
                 WeekoSection(
-                  title: '主题与材质',
+                  title: '主题与配色',
                   child: WeekoRowStyle(
                     child: Column(
                       crossAxisAlignment: .stretch,
@@ -178,20 +183,10 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                             highlightKey,
                             'colorSetting:动态取色',
                             Obx(
-                              () => ListTile(
-                                title: const Text('动态取色'),
-                                leading: ExcludeFocus(
-                                  child: Checkbox(
-                                    value: ctr.dynamicColor.value,
-                                    onChanged: _onChanged,
-                                    materialTapTargetSize: .shrinkWrap,
-                                    visualDensity: const .new(
-                                      horizontal: -4,
-                                      vertical: -4,
-                                    ),
-                                  ),
-                                ),
-                                onTap: _onChanged,
+                              () => SettingsSwitchRow(
+                                title: '动态取色',
+                                value: ctr.dynamicColor.value,
+                                onChanged: _onChanged,
                               ),
                             ),
                           ),
@@ -205,18 +200,44 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                             onChanged: (_) => Get.updateMyAppTheme(),
                           ),
                         ),
+                        Obx(
+                          () => AnimatedHeightWidgetExt(
+                            expand: !ctr.dynamicColor.value,
+                            duration: duration,
+                            curve: Curves.easeOutCubic,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: _buildColorPanel(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                WeekoSection(
+                  title: '浮层材质',
+                  child: WeekoRowStyle(
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      children: [
                         mxSettingTarget(
                           highlightKey,
                           'colorSetting:高级材质',
                           SetSwitchItem(
                             title: '高级材质',
-                            subtitle: '浮层背景模糊与半透明主题色',
+                            subtitle: '应用于悬浮导航栏、搜索栏、菜单和弹窗',
                             setKey: SettingBoxKey.advancedMaterials,
                             onChanged: (val) {
                               ctr.advancedMaterials.value = val;
                               Get.updateMyAppTheme();
                             },
                           ),
+                        ),
+                        mxSettingTarget(
+                          highlightKey,
+                          'colorSetting:液态玻璃',
+                          _materialChoice(duration),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -252,7 +273,8 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                               return Obx(
                                 () => AnimatedHeightWidgetExt(
                                   expand: ctr.advancedMaterials.value,
-                                  duration: const Duration(milliseconds: 200),
+                                  duration: duration,
+                                  curve: Curves.easeOutCubic,
                                   child: Column(
                                     crossAxisAlignment: .stretch,
                                     children: [
@@ -299,7 +321,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                                           10,
                                         ),
                                         child: Text(
-                                          '当前${isDark ? '深色' : '浅色'}默认 $defaultPercent%（浅50%/深55%），数值越低越通透，点击百分比可手动输入',
+                                          '${isDark ? '深色' : '浅色'}模式默认 $defaultPercent%，数值越低越通透。点按百分比可输入。',
                                           style: subTitleStyle,
                                         ),
                                       ),
@@ -316,7 +338,8 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                           Obx(
                             () => AnimatedHeightWidgetExt(
                               expand: ctr.advancedMaterials.value,
-                              duration: const Duration(milliseconds: 200),
+                              duration: duration,
+                              curve: Curves.easeOutCubic,
                               child: Column(
                                 crossAxisAlignment: .stretch,
                                 children: [
@@ -364,7 +387,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                                       10,
                                     ),
                                     child: Text(
-                                      '默认 ${AdvancedMaterials.defaultBlur.round()}，数值越低背景轮廓越清晰，点击数值可手动输入',
+                                      '默认 ${AdvancedMaterials.defaultBlur.round()}，数值越低背景越清晰。点按数值可输入。',
                                       style: subTitleStyle,
                                     ),
                                   ),
@@ -377,23 +400,62 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                     ),
                   ),
                 ),
-                Obx(
-                  () => AnimatedHeightWidgetExt(
-                    expand: !ctr.dynamicColor.value,
-                    duration: const Duration(milliseconds: 200),
-                    child: WeekoSection(
-                      title: '主题配色',
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: _buildColorPanel(),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _materialChoice(Duration duration) {
+    final supported = AdvancedMaterials.isVariableBlurSupported;
+    final liquid = supported && Pref.liquidGlass;
+    return Padding(
+      padding: WeekoStyle.rowPadding,
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: 6,
+        children: [
+          SegmentedButton<bool>(
+            expandedInsets: EdgeInsets.zero,
+            style: ButtonStyle(
+              animationDuration: duration,
+              side: WidgetStatePropertyAll(
+                BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
+            segments: [
+              const ButtonSegment(value: false, label: Text('亚克力')),
+              ButtonSegment(
+                value: true,
+                label: const Text('液态玻璃'),
+                enabled: supported,
+              ),
+            ],
+            selected: {liquid},
+            onSelectionChanged: (selection) async {
+              await GStorage.putSetting(SettingBoxKey.liquidGlass, selection.single);
+              Get.updateMyAppTheme();
+            },
+          ),
+          Obx(() {
+            final enabled = ctr.advancedMaterials.value;
+            final hint = !supported
+                ? '当前渲染器不支持背景折射，仅可使用亚克力。'
+                : !enabled
+                ? '开启高级材质后应用所选效果。'
+                : liquid
+                ? '边缘折射背景，按压时高光跟随手指移动。'
+                : '柔和模糊背景，保留细腻的磨砂质感。';
+            return Text(
+              hint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

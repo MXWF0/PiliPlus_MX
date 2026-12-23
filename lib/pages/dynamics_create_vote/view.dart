@@ -1,8 +1,9 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/pages/dynamics_create_vote/controller.dart';
@@ -54,12 +55,11 @@ class _CreateVotePageState extends State<CreateVotePage> {
       thickness: 1,
       color: theme.colorScheme.outline.withValues(alpha: 0.1),
     );
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Text('${_controller.voteId != null ? '' : '发起'}投票'),
-      ),
+    return MxProgressiveScaffold(
+      title: Text('${_controller.voteId != null ? '' : '发起'}投票'),
       body: ListView(
         padding: EdgeInsets.only(
+          top: MxProgressiveScaffold.topInsetOf(context),
           left: padding.left + 16,
           right: padding.right + 16,
           bottom: padding.bottom + 100,

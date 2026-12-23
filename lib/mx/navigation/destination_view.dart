@@ -26,6 +26,7 @@ class _MxDestinationViewState<T extends Object>
     extends State<MxDestinationView<T>>
     with SingleTickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 260);
+  static const _travel = Cubic(.24, .23, .26, 1);
   late final AnimationController _motion;
   late final Set<T> _visited;
   T? _outgoing;
@@ -64,7 +65,7 @@ class _MxDestinationViewState<T extends Object>
         .compareTo(widget.destinations.indexOf(oldWidget.selected));
     final selectedOffset = _outgoing == null
         ? 0.0
-        : _incomingStart * (1 - Curves.easeInOutCubic.transform(_motion.value));
+        : _incomingStart * (1 - _travel.transform(_motion.value));
     var outgoing = oldWidget.selected;
     var offset = selectedOffset;
     // On a new tap mid-slide, use the page already covering the trailing
@@ -137,9 +138,9 @@ class _MxDestinationViewState<T extends Object>
               Tween(
                 begin: _offset(start),
                 end: _offset(end),
-              ).chain(CurveTween(curve: Curves.easeInOutCubic)),
+              ).chain(CurveTween(curve: _travel)),
             ),
-      child: page,
+      child: RepaintBoundary(child: page),
     );
     return Offstage(
       key: ValueKey(destination),

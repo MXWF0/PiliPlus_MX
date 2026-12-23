@@ -1,3 +1,4 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -122,8 +123,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 right: kFloatingActionButtonMargin,
                 bottom: kFloatingActionButtonMargin + padding.bottom,
               ),
-              child: FloatingActionButton(
-                heroTag: null,
+              child: MxCircleIsland(
+                size: 56,
+                haptic: false,
+
                 onPressed: () {
                   feedBack();
                   controller.onReply(
@@ -134,7 +137,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                   );
                 },
                 tooltip: '发表评论',
-                child: const Icon(Icons.reply),
+                icon: const Icon(Icons.reply),
               ),
             ),
           ),

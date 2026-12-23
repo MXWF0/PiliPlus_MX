@@ -186,6 +186,17 @@ const _childEntries = <(String, MxSettingSearchEntry)>[
     'styleSetting:应用主题',
     MxSettingSearchEntry(
       type: .styleSetting,
+      key: 'colorSetting:液态玻璃',
+      title: '液态玻璃',
+      group: '主题与配色',
+      keywords: '高级材质 折射 高光 亚克力 liquid glass',
+      route: '/colorSetting',
+    ),
+  ),
+  (
+    'styleSetting:应用主题',
+    MxSettingSearchEntry(
+      type: .styleSetting,
       key: 'colorSetting:材质不透明度',
       title: '材质不透明度',
       group: '主题与配色',
@@ -301,6 +312,8 @@ class MxSettingSearchIndex {
                   '首页 个性推荐筛选 推荐流 通用过滤',
                 if (item.title == '首页视频菜单') '三点 更多 收藏 分享 离线缓存 稍后再看 排序 自定义',
                 if (item.title == '下拉刷新视频数量') '首页 下滑刷新 推荐数量 条数 双数 偶数',
+                if (item.title == '自定义背景') '壁纸 背景颜色 亮暗 纯色 图片 生效页面',
+                if (item.title == '底栏显示内容') '底部导航栏 仅图标 仅文字 图文',
                 if (item.title == '隐藏 BV 号') 'BV号 隐藏BV号 BVID 视频编号',
                 if (item.title == '隐藏 AV 号') 'AV号 隐藏AV号 AVID 视频编号',
                 if (item.title == '最低播放量') '播放次数 播放数',

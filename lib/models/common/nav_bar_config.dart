@@ -6,6 +6,16 @@ import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/pages/mall/view.dart';
 import 'package:material_ui/material_ui.dart';
 
+enum NavContent with EnumWithLabel {
+  both('图标和文字'),
+  icons('仅图标'),
+  labels('仅文字');
+
+  const NavContent(this.label);
+  @override
+  final String label;
+}
+
 enum NavigationBarType implements EnumWithLabel {
   home(
     '首页',

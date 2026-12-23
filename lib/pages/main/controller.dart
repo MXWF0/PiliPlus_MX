@@ -235,11 +235,16 @@ class MainController extends GetxController with AccountMixin {
     selectedIndex.value = math.max(0, navigationBars.indexOf(defPage));
   }
 
-  List<NavigationBarType> _readOrder() => mxNavigationOrder(
-    GStorage.setting.get(SettingBoxKey.navBarSort),
-    NavigationBarType.values,
-    fixedOrder: NavigationBarType.defaultOrder,
-  );
+  List<NavigationBarType> _readOrder() {
+    final order = mxNavigationOrder(
+      GStorage.setting.get(SettingBoxKey.navBarSort),
+      NavigationBarType.values,
+      fixedOrder: NavigationBarType.defaultOrder,
+    );
+    return Pref.enableMall
+        ? order
+        : order.where((bar) => bar != NavigationBarType.mall).toList();
+  }
 
   void _configureBars() {
     final (sidebar, hideTop, hideBottom, mode) = _barConfig;
@@ -260,7 +265,9 @@ class MainController extends GetxController with AccountMixin {
       final active = navigationBars[selectedIndex.value];
       navigationBars = order;
       final index = order.indexOf(active);
-      selectedIndex.value = index;
+      selectedIndex.value = index < 0
+          ? order.indexOf(NavigationBarType.home)
+          : index;
     }
     final config = (
       Pref.useSideBar,
@@ -311,6 +318,7 @@ class MainController extends GetxController with AccountMixin {
       setIndex(mineIndex);
     } else {
       Get.to(
+        routeName: '/mine',
         const Material(
           child: ViewSafeArea(
             top: true,

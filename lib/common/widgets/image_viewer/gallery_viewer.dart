@@ -43,6 +43,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' as fw show Image;
 import 'package:get/get.dart';
@@ -165,12 +166,7 @@ class _GalleryViewerState extends State<GalleryViewer>
       }
     });
 
-    _animateController = AnimationController(
-      duration: const Duration(
-        milliseconds: 750,
-      ), // reverse only if value <= 0.2
-      vsync: this,
-    );
+    _animateController = AnimationController(vsync: this);
 
     _opacityAnimation = _animateController.drive(
       ColorTween(
@@ -221,15 +217,9 @@ class _GalleryViewerState extends State<GalleryViewer>
   Matrix4 _onTransform(double val) {
     final scale = val.lerp(1.0, 0.25);
 
-    // Matrix4.identity()
-    //   ..translateByDouble(size.width / 2, size.height / 2, 0, 1)
-    //   ..translateByDouble(size.width * val * dx, size.height * val * dy, 0, 1)
-    //   ..scaleByDouble(scale, scale, scale, 1)
-    //   ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1);
-
     final tmp = (1.0 - scale) / 2.0;
     return Matrix4.diagonal3Values(scale, scale, scale)..setTranslationRaw(
-      _containerSize.width * (val * dx + tmp),
+      _containerSize.width * tmp + _containerSize.height * val * dx,
       _containerSize.height * (val * dy + tmp),
       0,
     );
@@ -249,6 +239,10 @@ class _GalleryViewerState extends State<GalleryViewer>
 
     if (_animateController.isAnimating) {
       _animateController.stop();
+      // A second drag owns the current screen position, not the distance
+      // where the previous finger released before the spring started.
+      _offset =
+          Offset(dx, dy) * (_animateController.value * _containerSize.height);
     } else {
       _offset = Offset.zero;
       _animateController.value = 0.0;
@@ -276,12 +270,26 @@ class _GalleryViewerState extends State<GalleryViewer>
 
     _dragging = false;
 
-    if (!_animateController.isDismissed) {
-      if (_animateController.value > 0.2) {
-        Get.back();
-      } else {
-        _animateController.reverse();
-      }
+    final progress = _animateController.value;
+    if (progress == 0) return;
+    final velocity =
+        (details.velocity.pixelsPerSecond.dy * dy / _containerSize.height)
+            .clamp(-3.0, 3.0);
+    // Require a deliberate vertical move before accepting a short flick.
+    if (progress > .2 || (progress > .06 && progress + velocity * .10 > .2)) {
+      Get.back();
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _animateController.value = 0;
+    } else {
+      _animateController.animateBackWith(
+        SpringSimulation(
+          const SpringDescription(mass: 1, stiffness: 625, damping: 50),
+          progress,
+          0,
+          velocity.clamp(-25 * progress, 1.0),
+          snapToEnd: true,
+        ),
+      );
     }
   }
 

@@ -453,7 +453,7 @@ void main() {
       await tester.pump();
       final scrolled = tint();
       expect(scrolled, greaterThan(atTop));
-      expect(tester.getSize(blur).height, 128);
+      expect(tester.getSize(blur).height, 96 + 34);
 
       tabs.animateTo(2);
       await tester.pump();
@@ -463,7 +463,7 @@ void main() {
       expect(midway, allOf(lessThan(scrolled), greaterThan(atTop)));
       expect(
         tester.getSize(blur).height,
-        allOf(greaterThan(96), lessThan(128)),
+        allOf(greaterThan(96), lessThan(96 + 34)),
       );
       tabs.animateTo(0);
       await tester.pump();

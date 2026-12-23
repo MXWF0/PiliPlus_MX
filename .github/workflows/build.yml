@@ -87,6 +87,8 @@ jobs:
           fi
 
       - name: Build Android Release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           version=$(sed -n 's/^version: //p' pubspec.yaml)
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
@@ -100,9 +102,13 @@ jobs:
             --dart-define="pili.hash=$(git rev-parse HEAD)" \
             --dart-define="pili.time=$(date +%s)"
           mkdir -p android-artifacts
+          artifact_prefix=PiliPlus_android
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "$RELEASE_TAG" ]]; then
+            artifact_prefix=PiliPlus_MX
+          fi
           for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
             abi=${apk##*/app-}
-            cp "$apk" "android-artifacts/PiliPlus_android_${version}_${abi%-release.apk}.apk"
+            cp "$apk" "android-artifacts/${artifact_prefix}_${version}_${abi%-release.apk}.apk"
           done
 
       - uses: actions/upload-artifact@v7
@@ -125,4 +131,4 @@ jobs:
         with:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.tag }}
-          files: PiliPlus_android_*.apk
+          files: PiliPlus_MX_*.apk

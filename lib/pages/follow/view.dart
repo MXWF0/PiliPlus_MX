@@ -1,9 +1,10 @@
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/member/tags.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
@@ -61,12 +62,11 @@ class _FollowPageState extends State<FollowPage>
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
-      appBar: _buildAppBar,
       body: _followController.isOwner
           ? fabAnimWrapper(
               child: Obx(() => _buildBody(_followController.followState.value)),
             )
-          : _childPage(),
+          : _plainPage(_childPage()),
       fab: _followController.isOwner
           ? fabTransition(
               child: Padding(
@@ -75,10 +75,12 @@ class _FollowPageState extends State<FollowPage>
                   bottom: kFloatingActionButtonMargin + padding.bottom,
                 ),
                 child: Obx(
-                  () => FloatingActionButton(
+                  () => MxCircleIsland(
+                    size: 56,
+                    haptic: false,
                     onPressed: _followController.toggleOrderType,
                     tooltip: _followController.orderType.value.title,
-                    child: const Icon(Icons.format_list_bulleted, size: 20),
+                    icon: const Icon(Icons.format_list_bulleted, size: 20),
                   ),
                 ),
               ),
@@ -87,64 +89,65 @@ class _FollowPageState extends State<FollowPage>
     );
   }
 
-  PreferredSizeWidget get _buildAppBar => AppBar(
-    title: _followController.isOwner
-        ? const Text('我的关注')
-        : Obx(() {
-            final name = _followController.name.value;
-            if (name != null) return Text('$name的关注');
-            return const SizedBox.shrink();
-          }),
-    actions: _followController.isOwner
-        ? [
-            IconButton(
-              onPressed: () => RequestUtils.createFavTag(
-                context,
-                _followController.onCreateFavTag,
-              ),
-              icon: const Icon(Icons.add),
-              tooltip: '新建分组',
-            ),
-            IconButton(
-              onPressed: () {
-                if (_followController.followState.value is! Success) {
-                  return;
-                }
-                Get.to(FollowTagSortPage(controller: _followController));
-              },
-              icon: const Icon(Icons.sort),
-              tooltip: '分组排序',
-            ),
-            IconButton(
-              onPressed: () => Get.toNamed(
-                '/followSearch',
-                arguments: {
-                  'mid': _followController.mid,
-                },
-              ),
-              icon: const Icon(Icons.search_outlined),
-              tooltip: '搜索',
-            ),
-            PopupMenuButton(
-              icon: const Icon(Icons.more_vert),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  onTap: () => Get.toNamed('/blackListPage'),
-                  child: const Row(
-                    spacing: 10,
-                    mainAxisSize: .min,
-                    children: [
-                      Icon(Icons.block, size: 19),
-                      Text('黑名单管理'),
-                    ],
-                  ),
+  Widget get _heading => _followController.isOwner
+      ? const Text('我的关注')
+      : Obx(() {
+          final name = _followController.name.value;
+          if (name != null) return Text('$name的关注');
+          return const SizedBox.shrink();
+        });
+  List<Widget>? get _actions => _followController.isOwner
+      ? [
+          MxToolbarActions(
+            children: [
+              MxIslandAction(
+                onPressed: () => RequestUtils.createFavTag(
+                  context,
+                  _followController.onCreateFavTag,
                 ),
-              ],
-            ),
-            const SizedBox(width: 6),
-          ]
-        : null,
-  );
+                icon: const Icon(Icons.add),
+                tooltip: '新建分组',
+              ),
+              MxIslandAction(
+                onPressed: () {
+                  if (_followController.followState.value is! Success) {
+                    return;
+                  }
+                  Get.to(FollowTagSortPage(controller: _followController));
+                },
+                icon: const Icon(Icons.sort),
+                tooltip: '分组排序',
+              ),
+              MxIslandAction(
+                onPressed: () => Get.toNamed(
+                  '/followSearch',
+                  arguments: {
+                    'mid': _followController.mid,
+                  },
+                ),
+                icon: const Icon(Icons.search_outlined),
+                tooltip: '搜索',
+              ),
+              PopupMenuButton(
+                icon: const Icon(Icons.more_vert),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    onTap: () => Get.toNamed('/blackListPage'),
+                    child: const Row(
+                      spacing: 10,
+                      mainAxisSize: .min,
+                      children: [
+                        Icon(Icons.block, size: 19),
+                        Text('黑名单管理'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ]
+      : null;
 
   Widget _childPage([MemberTagItemModel? item]) => FollowChildPage(
     tag: _tag,
@@ -153,72 +156,74 @@ class _FollowPageState extends State<FollowPage>
     tagid: item?.tagid,
   );
 
+  Widget _plainPage(Widget child) => MxProgressiveScaffold(
+    title: _heading,
+    actions: _actions,
+    body: ToolbarScrollInset(
+      extent: MxProgressiveScaffold.topInsetOf(context),
+      onLeadingExtent: (_) {},
+      child: child,
+    ),
+  );
+
   Widget _buildBody(LoadingState loadingState) {
     return switch (loadingState) {
-      Loading() => m3eLoading,
-      Success() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ViewSafeArea(
-            child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              controller: _followController.tabController,
-              tabs: List.generate(_followController.tabs.length, (index) {
-                return Obx(() {
-                  final item = _followController.tabs[index];
-                  int? count = item.count;
-                  if (BiliUtils.isCustomFollowTag(item.tagid)) {
-                    return GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onLongPress: () {
-                        Feedback.forLongPress(context);
-                        _onHandleTag(index, item);
-                      },
-                      onSecondaryTap: PlatformUtils.isMobile
-                          ? null
-                          : () => _onHandleTag(index, item),
-                      child: Tab(
-                        child: Row(
-                          children: [
-                            Text(
-                              '${item.name}${count != null ? '($count)' : ''} ',
-                            ),
-                            const Icon(Icons.menu, size: 18),
-                          ],
+      Loading() => _plainPage(m3eLoading),
+      Success() => MxTabbedToolbar(
+        title: _heading,
+        actions: _actions,
+        tabs: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          controller: _followController.tabController,
+          tabs: List.generate(_followController.tabs.length, (index) {
+            return Obx(() {
+              final item = _followController.tabs[index];
+              int? count = item.count;
+              if (BiliUtils.isCustomFollowTag(item.tagid)) {
+                return GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onLongPress: () {
+                    Feedback.forLongPress(context);
+                    _onHandleTag(index, item);
+                  },
+                  onSecondaryTap: PlatformUtils.isMobile
+                      ? null
+                      : () => _onHandleTag(index, item),
+                  child: Tab(
+                    child: Row(
+                      children: [
+                        Text(
+                          '${item.name}${count != null ? '($count)' : ''} ',
                         ),
-                      ),
-                    );
-                  }
-                  return Tab(
-                    text: '${item.name}${count != null ? '($count)' : ''}',
-                  );
-                });
-              }),
-              onTap: (value) {
-                if (!_followController.tabController!.indexIsChanging) {
-                  final item = _followController.tabs[value];
-                  // if (_isCustomTag(item.tagid)) {
-                  //   _onHandleTag(value, item);
-                  // }
-                  try {
-                    Get.find<FollowChildController>(
-                      tag: '$_tag${item.tagid}',
-                    ).animateToTop();
-                  } catch (_) {}
-                }
-              },
-            ),
-          ),
-          Expanded(
-            child: tabBarView(
-              controller: _followController.tabController,
-              children: _followController.tabs.map(_childPage).toList(),
-            ),
-          ),
-        ],
+                        const Icon(Icons.menu, size: 18),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Tab(
+                text: '${item.name}${count != null ? '($count)' : ''}',
+              );
+            });
+          }),
+          onTap: (value) {
+            if (!_followController.tabController!.indexIsChanging) {
+              final item = _followController.tabs[value];
+              // if (_isCustomTag(item.tagid)) {
+              //   _onHandleTag(value, item);
+              // }
+              try {
+                Get.find<FollowChildController>(
+                  tag: '$_tag${item.tagid}',
+                ).animateToTop();
+              } catch (_) {}
+            }
+          },
+        ),
+        pages: _followController.tabs.map(_childPage).toList(),
       ),
-      Error() => _childPage(),
+      Error() => _plainPage(_childPage()),
     };
   }
 

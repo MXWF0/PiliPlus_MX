@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/scroll_under_toolbar.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -45,6 +46,7 @@ class _FavNoteChildPageState extends State<FavNoteChildPage>
           controller: _favNoteController.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const ToolbarInsetSliver(),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(

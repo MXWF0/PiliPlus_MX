@@ -1,3 +1,5 @@
+import 'package:PiliPlus/mx/design/mx_floating_island.dart';
+import 'package:PiliPlus/mx/design/mx_progressive_app_bar.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -5,7 +7,6 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
-import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
@@ -42,24 +43,29 @@ abstract class BaseVideoWebState<
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     return SimpleScaffold(
-      appBar: AppBar(
+      appBar: MxProgressiveAppBar(
         title: Text(name),
         actions: [
-          Obx(
-            () {
-              final order = controller.order.value;
-              return PopupMenuButton<V>(
-                tooltip: '排序',
-                icon: const Icon(Icons.sort),
-                initialValue: order,
-                onSelected: controller.queryBySort,
-                itemBuilder: (_) => values
-                    .map((e) => PopupMenuItem(value: e, child: Text(e.label)))
-                    .toList(),
-              );
-            },
+          MxToolbarActions(
+            children: [
+              Obx(
+                () {
+                  final order = controller.order.value;
+                  return PopupMenuButton<V>(
+                    tooltip: '排序',
+                    icon: const Icon(Icons.sort),
+                    initialValue: order,
+                    onSelected: controller.queryBySort,
+                    itemBuilder: (_) => values
+                        .map(
+                          (e) => PopupMenuItem(value: e, child: Text(e.label)),
+                        )
+                        .toList(),
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
         ],
       ),
       body: refreshIndicator(
@@ -91,8 +97,15 @@ abstract class BaseVideoWebState<
         response != null && response.isNotEmpty
             ? SliverMainAxisGroup(
                 slivers: [
-                  buildHeader(colorScheme),
-                  ?buildTags(colorScheme),
+                  MxPinnedControls(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildHeader(colorScheme),
+                        ?buildTags(colorScheme),
+                      ],
+                    ),
+                  ),
                   SliverGrid.builder(
                     gridDelegate: gridDelegate,
                     itemCount: response.length,
@@ -117,18 +130,15 @@ abstract class BaseVideoWebState<
   Widget? buildTags(ColorScheme colorScheme) => null;
 
   Widget buildHeader(ColorScheme colorScheme) {
-    return SliverPinnedHeader(
-      backgroundColor: colorScheme.surface,
-      child: Padding(
-        padding: const .fromLTRB(14, 0, 8, 4),
-        child: Stack(
-          clipBehavior: .none,
-          alignment: .centerLeft,
-          children: [
-            ?buildCount(),
-            Center(child: buildPageBtn(colorScheme)),
-          ],
-        ),
+    return Padding(
+      padding: const .fromLTRB(14, 0, 8, 4),
+      child: Stack(
+        clipBehavior: .none,
+        alignment: .centerLeft,
+        children: [
+          ?buildCount(),
+          Center(child: buildPageBtn(colorScheme)),
+        ],
       ),
     );
   }
@@ -176,9 +186,8 @@ abstract class BaseVideoWebState<
       onTap: (_) => showJumpDialog(page),
     );
 
-    return Row(
-      spacing: 6,
-      mainAxisSize: .min,
+    return MxCapsuleIsland(
+      height: 36,
       children: [
         backwardBtn,
         pageIndicator,

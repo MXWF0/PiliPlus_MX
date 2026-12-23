@@ -1,9 +1,29 @@
 import 'package:PiliPlus/common/widgets/advanced_materials.dart';
 import 'package:PiliPlus/common/widgets/g2_shape_border.dart';
+import 'package:PiliPlus/mx/design/mx_press_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class WeekoStyle {
+  static AnimationStyle sheetMotion(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: Duration(milliseconds: 310),
+          reverseDuration: Duration(milliseconds: 210),
+          curve: Cubic(.19, .78, .22, 1),
+          reverseCurve: Cubic(.25, .68, .32, 1),
+        );
+
+  static AnimationStyle dialogMotion(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: Duration(milliseconds: 215),
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeOut,
+        );
+
   static const double controlRadius = 12;
   static const double smallCardRadius = 16;
   static const double cardRadius = 22;
@@ -295,18 +315,22 @@ class WeekoActionRow extends StatelessWidget {
     return Row(
       spacing: 8,
       children: [
-        Expanded(child: cancel),
+        Expanded(child: MxPressMotion(depth: .035, child: cancel)),
         Expanded(
           child: onConfirm == null && confirmChild == null
               ? const SizedBox.shrink()
-              : TextButton(
-                  onPressed: onConfirm,
-                  style: WeekoStyle.actionStyle(
-                    context,
-                    filled: true,
-                    destructive: destructive,
+              : MxPressMotion(
+                  enabled: onConfirm != null,
+                  depth: .035,
+                  child: TextButton(
+                    onPressed: onConfirm,
+                    style: WeekoStyle.actionStyle(
+                      context,
+                      filled: true,
+                      destructive: destructive,
+                    ),
+                    child: confirmChild ?? Text(confirmLabel),
                   ),
-                  child: confirmChild ?? Text(confirmLabel),
                 ),
         ),
       ],
@@ -332,6 +356,24 @@ class WeekoDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dialog = _dialog(context);
+    final route = ModalRoute.of(context);
+    if (route is! DialogRoute || MediaQuery.disableAnimationsOf(context)) {
+      return dialog;
+    }
+    // Use the route's own clock so a back press during entrance retraces
+    // the same pose, with no independent timer left behind after dismissal.
+    return ScaleTransition(
+      scale: route.animation!.drive(
+        Tween<double>(begin: .925, end: 1).chain(
+          CurveTween(curve: const Cubic(.16, .8, .34, 1.23)),
+        ),
+      ),
+      child: dialog,
+    );
+  }
+
+  Widget _dialog(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final glass = theme.extension<SurfaceMaterialTheme>()?.enabled == true;
@@ -496,6 +538,7 @@ Future<T?> showWeekoActionSheet<T>(
   ];
   return showModalBottomSheet<T>(
     context: context,
+    sheetAnimationStyle: WeekoStyle.sheetMotion(context),
     backgroundColor: Colors.transparent,
     elevation: 0,
     isScrollControlled: true,
@@ -713,6 +756,7 @@ class WeekoSliderTile extends StatelessWidget {
     final maxDisplay = max * inputScale + inputOffset;
     final result = await showDialog<double>(
       context: context,
+      animationStyle: WeekoStyle.dialogMotion(context),
       builder: (dialogContext) => _WeekoNumberInputDialog(
         title: label,
         initialText: _formatDisplay(clamped),

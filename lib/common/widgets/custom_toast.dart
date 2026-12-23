@@ -37,39 +37,43 @@ class CustomToast extends StatelessWidget {
                 ) *
                 toastOpacity.clamp(.2, 1.0),
           );
+      final text = Padding(
+        padding: contentPadding,
+        child: Text(
+          msg,
+          style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+        ),
+      );
+      final liquid = AdvancedMaterials.liquidEnabled(context);
+      final surface = Material(
+        color: liquid
+            ? bg.withValues(alpha: AdvancedMaterials.lensTint(bg.a))
+            : bg,
+        shape: glassShape,
+        clipBehavior: Clip.antiAlias,
+        child: liquid
+            ? text
+            : AdvancedMaterials.wrapAcrylicOverlay(
+                shape: glassShape,
+                brightness: colorScheme.brightness,
+                outlineColor: colorScheme.onSurface,
+                child: text,
+              ),
+      );
       return Padding(
         padding: EdgeInsets.only(bottom: bottomMargin),
         child: PhysicalShape(
           clipper: const ShapeBorderClipper(shape: glassShape),
+          clipBehavior: Clip.antiAlias,
           color: Colors.transparent,
           elevation: 6,
           shadowColor: colorScheme.shadow.withValues(alpha: isDark ? .48 : .18),
-          child: ClipPath(
-            clipper: const ShapeBorderClipper(shape: glassShape),
-            child: BackdropFilter(
-              filter: AdvancedMaterials.overlayBlur,
-              child: Material(
-                color: bg,
-                shape: glassShape,
-                clipBehavior: Clip.antiAlias,
-                child: AdvancedMaterials.wrapAcrylicOverlay(
-                  shape: glassShape,
-                  brightness: colorScheme.brightness,
-                  outlineColor: colorScheme.onSurface,
-                  child: Padding(
-                    padding: contentPadding,
-                    child: Text(
-                      msg,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
+          child: liquid
+              ? AdvancedMaterials.capsule(context, surface)
+              : BackdropFilter(
+                  filter: AdvancedMaterials.overlayBlur,
+                  child: surface,
                 ),
-              ),
-            ),
-          ),
         ),
       );
     }

@@ -32,12 +32,10 @@ class _FollowSamePageState extends FollowTypePageState<FollowSamePage> {
   );
 
   @override
-  PreferredSizeWidget get appBar => AppBar(
-    title: Obx(
-      () {
-        final name = controller.name.value;
-        return Text('${name == null ? '' : '我与$name的'}共同关注');
-      },
-    ),
+  Widget get title => Obx(
+    () {
+      final name = controller.name.value;
+      return Text('${name == null ? '' : '我与$name的'}共同关注');
+    },
   );
 }

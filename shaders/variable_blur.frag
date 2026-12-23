@@ -49,9 +49,13 @@ void main() {
   // Reverse so blur ramps smoothly from 0 at bottom to max at top.
   float t = 1.0 - v;
   // Full blur across top status bar band (v <= 0.08 -> t >= 0.92), smooth easing down to zero at bottom.
-  float s = u_feather_px > 0.0
-      ? smoothstep(0.0, u_feather_px, u_bottom_px - fragCoord.y)
-      : smoothstep(0.03, 0.92, t);
+  float s = smoothstep(0.03, 0.92, t);
+  if (u_feather_px > 0.0) {
+    // Retain some diffusion under small text, while varying the radius
+    // through the whole toolbar, not just the last few pixels.
+    float edge = smoothstep(0.0, u_feather_px * 1.65, u_bottom_px - fragCoord.y);
+    s = mix(s, edge, .52);
+  }
   float blurFactor = s * (0.35 + 0.65 * s);
   float radius = u_max_radius * blurFactor;
 

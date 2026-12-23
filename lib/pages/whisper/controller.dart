@@ -60,6 +60,11 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
       ),
     ];
     unreadCounts = List.filled(msgFeedTopItems.length, 0).obs;
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
     queryMsgFeedUnread();
     queryData();
   }

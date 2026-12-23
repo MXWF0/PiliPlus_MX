@@ -82,6 +82,55 @@ void main() {
       )
       .dx;
 
+  for (final direction in TextDirection.values) {
+    testWidgets('drag previews, reverses, then commits once ($direction)', (
+      tester,
+    ) async {
+      await showBar(tester, direction: direction);
+      final origin = indicator(tester).center;
+      final gesture = await tester.startGesture(origin);
+      await gesture.moveTo(Offset(target(tester, '我的'), origin.dy));
+      await tester.pumpAndSettle();
+      expect(indicator(tester).center.dx, closeTo(target(tester, '我的'), .001));
+      await gesture.moveTo(Offset(target(tester, '动态'), origin.dy));
+      await tester.pump();
+      expect(indicator(tester).center.dx, closeTo(target(tester, '动态'), .001));
+      expect(taps, isEmpty);
+      expect(builds, 1);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(taps, [1]);
+      expect(indicator(tester).center.dx, closeTo(target(tester, '动态'), .001));
+    });
+  }
+
+  testWidgets(
+    'pointer loss, leaving the dock and dragging back cancel selection',
+    (tester) async {
+      await showBar(tester);
+      final origin = indicator(tester);
+      for (final end in [
+        null,
+        origin.center.translate(170, -90),
+        origin.center,
+      ]) {
+        final gesture = await tester.startGesture(origin.center);
+        await gesture.moveBy(const Offset(170, 0));
+        await tester.pumpAndSettle();
+        expect(indicator(tester).left, greaterThan(origin.left));
+        if (end == null) {
+          await gesture.cancel();
+        } else {
+          await gesture.moveTo(end);
+          await gesture.up();
+        }
+        await tester.pumpAndSettle();
+        expect(taps, isEmpty);
+        expect(indicator(tester), origin);
+      }
+    },
+  );
+
   testWidgets('six narrow destinations remain inside the available width', (
     tester,
   ) async {
