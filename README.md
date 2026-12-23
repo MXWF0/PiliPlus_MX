@@ -5,9 +5,6 @@
   # PiliPlus_MX
   
 PiliPlus MX｜更好看、更好用的 B 站第三方开源客户端
-
-  **简体中文** | [English](README.en.md)
-
 基于 PiliPlus 二次开发，相比原版重点升级了视觉质感、播放能力与日常体验：
 
 
